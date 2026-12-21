@@ -1,0 +1,21 @@
+{
+  "name": "reloj-moderno",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reloj híbrido analógico y digital con esfera mecánica 3D, sin build ni dependencias en tiempo de ejecución.",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint . && node scripts/lint-embedded-js.mjs",
+    "validate": "html-validate index.html",
+    "test": "playwright test",
+    "test:e2e": "playwright test",
+    "check": "npm run lint && npm run validate && npm run test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "html-validate": "^11.30.0"
+  }
+}

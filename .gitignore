@@ -1,0 +1,17 @@
+# Dependencias
+node_modules/
+
+# Salidas de Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Sitio publicado en GitHub Pages
+_site/
+
+# Artefactos y archivos locales
+.eslintcache
+*.log
+.DS_Store
+Thumbs.db
