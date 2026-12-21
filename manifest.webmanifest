@@ -1,0 +1,33 @@
+{
+  "name": "Reloj Híbrido Moderno Místico 3D",
+  "short_name": "Reloj 3D",
+  "description": "Reloj híbrido analógico y digital con esfera mecánica 3D, engranajes animados, fase lunar y efectos espaciales.",
+  "lang": "es",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#030408",
+  "theme_color": "#030408",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -6,16 +6,19 @@ Una experiencia visual interactiva de reloj con una estética futurista, mecáni
 
 ## Características
 
-- Reloj analógico y digital sincronizados con la hora local del dispositivo.
+- Reloj analógico y digital sincronizados con la hora local del dispositivo, con fecha local visible y formato de 24 o 12 horas.
 - Esfera SVG compuesta por capas con profundidad 3D, engranajes, volante, índices, tornillos y fase lunar.
 - Inclinación interactiva con mouse y pantalla táctil, limitada al escenario del reloj.
-- Animación de ensamblaje del reloj, reproducible desde los controles.
+- Animación de ensamblaje del reloj, reproducible desde los controles o con el atajo `R`.
+- Atajos globales de teclado para reconstruir, Lume, pantalla completa e inclinación 3D.
+- Paletas de tema Cian/Violeta (por defecto) y Oro, aplicables en caliente sin recargar también en los canvas.
 - Modo Lume, partículas de éter y lluvia de asteroides con constelaciones zodiacales.
 - Panel de ajustes plegable y accesible para los controles secundarios.
 - Metadatos Open Graph y Twitter Card con imagen de vista previa social.
 - Segundero con movimiento fluido o por saltos.
 - Lluvia automática de asteroides cada minuto, desactivable desde ajustes.
-- Preferencias de los controles persistidas en `localStorage`.
+- Preferencias de los controles persistidas en `localStorage` (incluidos tema y formato horario).
+- PWA instalable con manifiesto, iconos locales y service worker con precaché versionado para funcionar sin conexión tras la primera visita.
 - Modo de pantalla completa.
 - Diseño adaptable a pantallas pequeñas.
 - Respeta la preferencia del sistema para reducir movimiento y expone el estado de los controles a tecnologías de asistencia.
@@ -26,15 +29,29 @@ Una experiencia visual interactiva de reloj con una estética futurista, mecáni
 ## Requisitos
 
 - Un navegador moderno con soporte para SVG, Canvas, CSS 3D y JavaScript.
-- Funciona completamente sin conexión: la fuente Inter va incrustada en `index.html` (sin peticiones externas ni archivos adicionales en tiempo de ejecución).
+- Funciona completamente sin conexión: la fuente Inter va incrustada en `styles.css` y la aplicación solo carga archivos estáticos locales (sin peticiones externas ni dependencias de ejecución).
+- Para instalar la PWA y usar el service worker se necesita abrir la aplicación por `https://` o en un origen local seguro como `http://localhost` (el service worker no se registra en `file://`).
 
 ## Uso
 
-Abre `index.html` directamente en un navegador. No se requiere instalación ni servidor local.
+Abre `index.html` directamente en un navegador. No se requiere instalación ni servidor local; en `file://` la aplicación funciona igualmente, pero sin registro de service worker.
+
+### PWA y uso sin conexión
+
+En la [demo publicada en GitHub Pages](https://manuelflorez.github.io/reloj-moderno/) (HTTPS) o al servir la carpeta por `http://localhost`, el navegador ofrece instalar la aplicación como PWA independiente. Tras la primera carga, `sw.js` guarda en caché `index.html`, `styles.css`, los scripts de `js/`, el manifiesto y los iconos con rutas relativas, y responde desde esa caché; si se recarga sin conexión, la navegación vuelve a `index.html` y el reloj sigue funcionando. Al activarse una versión nueva del service worker se eliminan las cachés antiguas con el prefijo `reloj-moderno-`; al publicar cambios en los archivos precacheados hay que incrementar `CACHE_VERSION` en `sw.js`.
+
+Para probar la PWA en local sin dependencias:
+
+```bash
+python -m http.server 8000
+# Abre http://localhost:8000/ en el navegador
+```
+
+El manifiesto (`manifest.webmanifest`) declara `start_url` y `scope` relativos (`./`), modo `standalone` e iconos de 192×192, 512×512 y 512×512 `maskable` en `icons/`, además del favicon SVG y el icono táctil de Apple.
 
 ### Controles
 
-La barra inferior muestra el reloj digital y las acciones principales. El resto de controles están en el panel **Ajustes** (botón ⚙), que se cierra con `Escape` o pulsando fuera.
+La barra inferior muestra la hora digital, la fecha local y las acciones principales. El resto de controles están en el panel **Ajustes** (botón ⚙), que se cierra con `Escape` o pulsando fuera.
 
 | Control | Función |
 | --- | --- |
@@ -47,12 +64,34 @@ La barra inferior muestra el reloj digital y las acciones principales. El resto 
 | Lume | Alterna el modo luminoso de la esfera. |
 | Lluvia automática | Activa o desactiva la lluvia de asteroides al inicio de cada minuto (deshabilitada con movimiento reducido). |
 | Pantalla completa | Activa o sale del modo de pantalla completa. |
+| Formato 12 h | Alterna la hora digital entre formato de 24 h (por defecto) y 12 h con a. m./p. m. El atributo `datetime` sigue en ISO de 24 h. |
+| Tema | Alterna la paleta entre Cian/Violeta (por defecto) y Oro. |
 
-Las preferencias de estos controles se guardan en `localStorage` cuando el navegador lo permite. Si el sistema tiene activado reducir movimiento, los controles manuales de inclinación 3D, partículas de éter y segundero fluido pueden activarse igualmente; al desactivar la preferencia del sistema se recuperan las preferencias guardadas. Si no hay ninguna guardada, los toggles parten desactivados en movimiento reducido y activados en modo normal.
+### Atajos de teclado
+
+Los atajos globales se ignoran si el panel de ajustes está abierto, si el foco está en un botón, enlace o campo interactivo, o si se pulsa con `Ctrl`, `Alt` o `Meta` (también se ignoran las repeticiones automáticas).
+
+| Atajo | Acción |
+| --- | --- |
+| `R` | Repite el ensamblaje 3D del reloj. |
+| `L` | Activa o desactiva el modo Lume. |
+| `F` | Entra o sale de pantalla completa. |
+| `Espacio` | Activa o pausa la inclinación 3D. |
+
+Las preferencias de estos controles (incluidos tema y formato horario) se guardan en `localStorage` cuando el navegador lo permite. Si el sistema tiene activado reducir movimiento, los controles manuales de inclinación 3D, partículas de éter y segundero fluido pueden activarse igualmente; al desactivar la preferencia del sistema se recuperan las preferencias guardadas. Si no hay ninguna guardada, los toggles parten desactivados en movimiento reducido y activados en modo normal.
 
 ## Desarrollo y pruebas
 
-Las herramientas de desarrollo (ESLint, html-validate y Playwright) solo se necesitan para validar el proyecto; la página sigue funcionando como un único `index.html` estático, sin build ni dependencias en tiempo de ejecución.
+Las herramientas de desarrollo (ESLint, html-validate y Playwright) solo se necesitan para validar el proyecto; la página sigue siendo estática y sin build ni dependencias en tiempo de ejecución. El código se reparte en archivos clásicos para conservar la compatibilidad con `file://`:
+
+- `index.html`: estructura y marcado.
+- `styles.css`: estilos y fuente Inter incrustada.
+- `js/clock-core.js`: datos y funciones puras expuestas en `window.ClockCore`.
+- `js/bootstrap.js`: aplicación temprana del tema y las preferencias visuales antes del primer pintado para evitar parpadeos.
+- `js/app.js`: DOM, canvas, estado y eventos de la interfaz, incluido el registro del service worker solo en HTTP(S).
+- `manifest.webmanifest`: metadatos de la PWA e iconos instalables.
+- `sw.js`: service worker clásico con precaché versionado, estrategia cache-first, respaldo de navegación a `index.html` y limpieza de cachés antiguas.
+- `icons/`: iconos locales (`favicon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` y `apple-touch-icon.png`).
 
 Requisitos: Node.js 20 o superior y npm.
 
@@ -64,14 +103,16 @@ npm run check
 
 | Comando | Descripción |
 | --- | --- |
-| `npm run lint` | ESLint sobre la configuración, los tests y el JavaScript incrustado en `index.html`. |
+| `npm run lint` | ESLint sobre la configuración, los tests y los scripts de `js/`. |
 | `npm run validate` | Valida `index.html` con `html-validate` (preset recomendado). |
-| `npm test` / `npm run test:e2e` | Ejecuta los tests E2E de Playwright. |
+| `npm run test:unit` | Ejecuta los tests unitarios de `js/clock-core.js` con `node:test`. |
+| `npm test` | Ejecuta los tests unitarios y después los E2E de Playwright. |
+| `npm run test:e2e` | Ejecuta solo los tests E2E de Playwright (incluye la prueba de PWA con servidor HTTP local y recarga sin conexión). |
 | `npm run og-image` | Regenera `og-image.png` (1200×630) capturando el reloj con Playwright. |
 | `npm run perf` | Mide FPS, frame p95 y tareas largas en ensamblaje e inclinación con CPU limitada 4×. Admite `--json <archivo>` y `--file <copia.html>` para comparar variantes. |
-| `npm run check` | Ejecuta lint, validación HTML y tests E2E en ese orden. |
+| `npm run check` | Ejecuta lint, validación HTML y tests (unitarios + E2E) en ese orden. |
 
-Los tests abren `index.html` mediante `file://` (no necesitan servidor) y comprueban que la página no realiza peticiones externas.
+Los tests de `clock.spec.js` abren `index.html` mediante `file://` y comprueban que la página no realiza peticiones externas; `pwa.spec.js` levanta un servidor HTTP local para verificar el manifiesto, los iconos, el service worker y la recarga sin conexión, y comprueba también que en `file://` no se registra ningún service worker.
 
 La metodología y los resultados de las optimizaciones de canvas y filtros SVG están en [`docs/rendimiento.md`](docs/rendimiento.md).
 
@@ -96,7 +137,7 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en
 3. Ejecuta `npm run check` (lint + validación HTML + tests).
 4. Si falla, publica el reporte de Playwright como artefacto.
 
-En los `push` a `main` (y solo después de que pasen las comprobaciones) se publican `index.html` y `og-image.png` en GitHub Pages con las acciones oficiales. La demo queda disponible en [https://manuelflorez.github.io/reloj-moderno/](https://manuelflorez.github.io/reloj-moderno/).
+En los `push` a `main` (y solo después de que pasen las comprobaciones) se publican `index.html`, `styles.css`, `js/`, `icons/`, `manifest.webmanifest`, `sw.js` y `og-image.png` en GitHub Pages con las acciones oficiales. La demo queda disponible en [https://manuelflorez.github.io/reloj-moderno/](https://manuelflorez.github.io/reloj-moderno/) y se puede instalar como PWA o usar sin conexión tras la primera visita.
 
 > **Primer despliegue:** en el repositorio hay que activar **Settings → Pages → Source: GitHub Actions**. Después de eso, cada `push` a `main` que pase el CI actualizará la demo automáticamente.
 
@@ -105,11 +146,12 @@ En los `push` a `main` (y solo después de que pasen las comprobaciones) se publ
 - HTML, CSS y JavaScript sin proceso de compilación ni dependencias externas de JavaScript.
 - SVG para la esfera y sus componentes.
 - Canvas 2D para los efectos de partículas y constelaciones.
-- Fuente Inter variable autoalojada e incrustada en `index.html` como data URI (subconjunto latin, licencia SIL OFL 1.1 en `fonts/LICENSE.txt`).
+- Service worker clásico y web manifest para la PWA (sin build ni dependencias).
+- Fuente Inter variable autoalojada e incrustada en `styles.css` como data URI (subconjunto latin, licencia SIL OFL 1.1 en `fonts/LICENSE.txt`).
 - ESLint, html-validate y Playwright como herramientas de desarrollo (no forman parte del sitio publicado).
 
 ## Licencia
 
 El código de este proyecto se distribuye bajo la licencia [MIT](LICENSE).
 
-La fuente Inter incluida en `index.html` se rige por su propia licencia SIL Open Font License 1.1, disponible en [`fonts/LICENSE.txt`](fonts/LICENSE.txt).
+La fuente Inter incluida en `styles.css` se rige por su propia licencia SIL Open Font License 1.1, disponible en [`fonts/LICENSE.txt`](fonts/LICENSE.txt).

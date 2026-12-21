@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const coreSource = readFileSync(
+  fileURLToPath(new URL('../../js/clock-core.js', import.meta.url)),
+  'utf8',
+);
+
+function loadClockCore() {
+  const sandbox = {};
+  vm.runInNewContext(coreSource, sandbox, { filename: 'clock-core.js' });
+  return sandbox.ClockCore;
+}
+
+const core = loadClockCore();
+
+test('expone los datos del reloj y las opciones de formato y tema', () => {
+  assert.equal(core.VIEWBOX_SIZE, 800);
+  assert.equal(core.SVG_CENTER, 400);
+  assert.equal(core.DIAL_RADIUS, 242);
+  assert.deepEqual([...core.HOUR_FORMATS], ['24', '12']);
+  assert.equal(core.DEFAULT_HOUR_FORMAT, '24');
+  assert.equal(core.DEFAULT_THEME, 'cian');
+  assert.deepEqual(Object.keys(core.THEMES), ['cian', 'oro']);
+  assert.equal(core.THEMES.cian.label, 'Cian');
+  assert.equal(core.THEMES.oro.label, 'Oro');
+  assert.equal(core.ZODIAC_CONSTELLATIONS.length, 12);
+  assert.equal(core.GEAR_SPECS.length, 5);
+});
+
+test('createGearPath genera un contorno cerrado, determinista y sin coordenadas inválidas', () => {
+  const path = core.createGearPath(40, 14, 5);
+  assert.equal(path, core.createGearPath(40, 14, 5));
+  assert.match(path, /^M /);
+  assert.match(path, /Z$/);
+  assert.doesNotMatch(path, /NaN|Infinity/);
+  // El primer diente abre con M y el resto de vértices usan L.
+  assert.equal((path.match(/L /g) || []).length, 14 * 5 - 1);
+  for (const spec of core.GEAR_SPECS) {
+    const gearPath = core.createGearPath(spec.outerR, spec.teeth, spec.toothDepth);
+    assert.doesNotMatch(gearPath, /NaN|Infinity/);
+    assert.equal((gearPath.match(/L /g) || []).length, spec.teeth * 5 - 1);
+  }
+});
+
+test('computeHandAngles calcula horas, minutos y segundos con y sin barrido', () => {
+  assert.deepEqual(
+    { ...core.computeHandAngles({ hours: 0, minutes: 0, seconds: 0, milliseconds: 0 }) },
+    { hour: 0, minute: 0, second: 0 },
+  );
+
+  const discontinuous = core.computeHandAngles({
+    hours: 15,
+    minutes: 30,
+    seconds: 15,
+    milliseconds: 500,
+    sweepMode: false,
+    reducedMotion: false,
+  });
+  assert.equal(discontinuous.second, 90);
+  assert.equal(discontinuous.minute, 181.5);
+  assert.ok(Math.abs(discontinuous.hour - 105.125) < 1e-9);
+
+  const sweepWithReducedMotion = core.computeHandAngles({
+    hours: 23,
+    minutes: 30,
+    seconds: 15,
+    milliseconds: 500,
+    sweepMode: true,
+    reducedMotion: true,
+  });
+  assert.equal(sweepWithReducedMotion.second, 93);
+  assert.equal(sweepWithReducedMotion.minute, 180);
+  assert.equal(sweepWithReducedMotion.hour, 330);
+
+  assert.deepEqual({ ...core.computeHandAngles() }, { hour: 0, minute: 0, second: 0 });
+});
+
+test('formatSvgRotation redondea a dos decimales y usa el centro del reloj', () => {
+  assert.equal(core.formatSvgRotation(90), 'rotate(90.00 400 400)');
+  assert.equal(core.formatSvgRotation(12.345), 'rotate(12.35 400 400)');
+  assert.equal(core.formatSvgRotation(-0.004, 10, 20), 'rotate(-0.00 10 20)');
+});
+
+test('formatClockTime alterna entre 24 y 12 horas', () => {
+  const cases = [
+    [new Date(2026, 0, 5, 0, 5, 9), '00:05:09', '12:05:09 a. m.'],
+    [new Date(2026, 0, 5, 9, 7, 0), '09:07:00', '09:07:00 a. m.'],
+    [new Date(2026, 0, 5, 12, 0, 0), '12:00:00', '12:00:00 p. m.'],
+    [new Date(2026, 0, 5, 23, 59, 59), '23:59:59', '11:59:59 p. m.'],
+  ];
+
+  for (const [date, expected24, expected12] of cases) {
+    assert.equal(core.formatClockTime(date), expected24);
+    assert.equal(core.formatClockTime(date, '24'), expected24);
+    assert.equal(core.formatClockTime(date, '12'), expected12);
+  }
+});
+
+test('las utilidades de fecha mantienen ISO en 24 h y una fecha local legible', () => {
+  const date = new Date(2026, 0, 5, 7, 8, 9);
+  assert.equal(core.formatIsoTime(date), '07:08:09');
+  assert.equal(core.formatIsoDate(date), '2026-01-05');
+  assert.equal(core.formatIsoDateTime(date), '2026-01-05T07:08:09');
+  assert.equal(core.formatLocalDate(date), '05/01/2026');
+});
+
+test('normaliza el formato horario y el tema guardados', () => {
+  assert.equal(core.normalizeHourFormat('12'), '12');
+  assert.equal(core.normalizeHourFormat('24'), '24');
+  assert.equal(core.normalizeHourFormat('13'), '24');
+  assert.equal(core.normalizeHourFormat(undefined), '24');
+  assert.equal(core.nextHourFormat('24'), '12');
+  assert.equal(core.nextHourFormat('12'), '24');
+  assert.equal(core.nextHourFormat(undefined), '12');
+
+  assert.equal(core.normalizeTheme('oro'), 'oro');
+  assert.equal(core.normalizeTheme('cian'), 'cian');
+  assert.equal(core.normalizeTheme('otro'), 'cian');
+  assert.equal(core.nextTheme('cian'), 'oro');
+  assert.equal(core.nextTheme('oro'), 'cian');
+  assert.equal(core.nextTheme(undefined), 'oro');
+});
+
+test('las constelaciones son válidas y rotan de forma circular', () => {
+  const names = new Set();
+  for (const sign of core.ZODIAC_CONSTELLATIONS) {
+    assert.ok(sign.name.length > 0);
+    assert.equal(names.has(sign.name), false);
+    names.add(sign.name);
+    assert.ok(sign.stars.length >= 3);
+    for (const [nx, ny] of sign.stars) {
+      assert.ok(nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1);
+    }
+    for (const [a, b] of sign.lines) {
+      assert.ok(Number.isInteger(a) && Number.isInteger(b));
+      assert.ok(a >= 0 && a < sign.stars.length);
+      assert.ok(b >= 0 && b < sign.stars.length);
+    }
+  }
+
+  assert.equal(core.nextConstellationIndex(-1), 0);
+  assert.equal(core.nextConstellationIndex(0), 1);
+  assert.equal(core.nextConstellationIndex(11), 0);
+  assert.equal(core.nextConstellationIndex(5, 0), 0);
+});
+
+test('getConstellationPoints interpola las estrellas dentro del lienzo', () => {
+  const points = core.getConstellationPoints(core.ZODIAC_CONSTELLATIONS[0], 190, 150, 16, 10);
+  assert.equal(points.length, 4);
+  assert.ok(Math.abs(points[0].x - 47.6) < 1e-9);
+  assert.ok(Math.abs(points[0].y - 68.5) < 1e-9);
+  for (const point of points) {
+    assert.ok(point.x >= 16 && point.x <= 174);
+    assert.ok(point.y >= 10 && point.y <= 140);
+  }
+});

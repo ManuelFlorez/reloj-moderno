@@ -5,9 +5,10 @@
   "description": "Reloj híbrido analógico y digital con esfera mecánica 3D, sin build ni dependencias en tiempo de ejecución.",
   "type": "module",
   "scripts": {
-    "lint": "eslint . && node scripts/lint-embedded-js.mjs",
+    "lint": "eslint .",
     "validate": "html-validate index.html",
-    "test": "playwright test",
+    "test": "npm run test:unit && playwright test",
+    "test:unit": "node --test tests/unit/clock-core.test.js",
     "test:e2e": "playwright test",
     "og-image": "node scripts/generate-og-image.mjs",
     "perf": "node scripts/measure-performance.mjs",

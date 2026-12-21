@@ -1,0 +1,172 @@
+// Núcleo puro del reloj: datos y funciones sin dependencias del DOM.
+// Se expone como script clásico en window.ClockCore para conservar file://
+// y poder probarse en Node con node:vm sin proceso de compilación.
+(function (root) {
+    'use strict';
+
+    const VIEWBOX_SIZE = 800;
+    const SVG_CENTER = VIEWBOX_SIZE / 2;
+    const DIAL_RADIUS = 242;
+    const DEGREES_PER_SECOND = 6;
+    const DEGREES_PER_MINUTE = 6;
+    const DEGREES_PER_HOUR = 30;
+    const TOOTH_BASE_END = 0.22;
+    const TOOTH_OUTER_START = 0.42;
+    const TOOTH_OUTER_END = 0.64;
+    const TOOTH_BASE_RETURN = 0.84;
+
+    const DEFAULT_HOUR_FORMAT = '24';
+    const HOUR_FORMATS = Object.freeze(['24', '12']);
+    const DEFAULT_THEME = 'cian';
+    const THEMES = Object.freeze({
+        cian: Object.freeze({ id: 'cian', label: 'Cian', themeColor: '#030408' }),
+        oro: Object.freeze({ id: 'oro', label: 'Oro', themeColor: '#060403' })
+    });
+
+    // Especificaciones de los engranajes del tren mecánico.
+    const GEAR_SPECS = Object.freeze([
+        Object.freeze({ x: 400, y: 400, outerR: 138, innerR: 16, teeth: 34, toothDepth: 8, spokes: 6, fill: 'url(#graphiteBridge)', speed: 6 }),
+        Object.freeze({ x: 320, y: 454, outerR: 54, innerR: 9, teeth: 16, toothDepth: 6, spokes: 5, fill: 'url(#gearTitanium)', speed: -15 }),
+        Object.freeze({ x: 484, y: 446, outerR: 48, innerR: 8, teeth: 15, toothDepth: 6, spokes: 5, fill: 'url(#gearGoldPale)', speed: 18 }),
+        Object.freeze({ x: 400, y: 400, outerR: 78, innerR: 12, teeth: 22, toothDepth: 7, spokes: 6, fill: 'url(#gearTitanium)', speed: -11 }),
+        Object.freeze({ x: 400, y: 400, outerR: 40, innerR: 10, teeth: 14, toothDepth: 5, spokes: 5, fill: 'url(#gearGoldPale)', speed: 24 })
+    ]);
+
+    // Constelaciones zodiacales: coordenadas normalizadas dentro del overlay.
+    const ZODIAC_CONSTELLATIONS = Object.freeze([
+        Object.freeze({ name: 'ARIES', stars: Object.freeze([[0.2, 0.45], [0.48, 0.42], [0.68, 0.50], [0.78, 0.62]]), lines: Object.freeze([[0, 1], [1, 2], [2, 3]]) }),
+        Object.freeze({ name: 'TAURO', stars: Object.freeze([[0.18, 0.30], [0.42, 0.46], [0.54, 0.48], [0.62, 0.54], [0.48, 0.58], [0.78, 0.32], [0.78, 0.68]]), lines: Object.freeze([[0, 1], [1, 2], [2, 3], [3, 4], [4, 1], [2, 5], [3, 6]]) }),
+        Object.freeze({ name: 'GÉMINIS', stars: Object.freeze([[0.30, 0.22], [0.34, 0.44], [0.30, 0.66], [0.24, 0.80], [0.62, 0.24], [0.60, 0.48], [0.66, 0.72], [0.74, 0.82]]), lines: Object.freeze([[0, 1], [1, 2], [2, 3], [4, 5], [5, 6], [6, 7], [0, 4], [1, 5]]) }),
+        Object.freeze({ name: 'CÁNCER', stars: Object.freeze([[0.50, 0.24], [0.48, 0.48], [0.46, 0.62], [0.28, 0.78], [0.70, 0.74]]), lines: Object.freeze([[0, 1], [1, 2], [2, 3], [2, 4]]) }),
+        Object.freeze({ name: 'LEO', stars: Object.freeze([[0.26, 0.46], [0.30, 0.30], [0.44, 0.24], [0.52, 0.36], [0.42, 0.48], [0.64, 0.56], [0.80, 0.50], [0.70, 0.68]]), lines: Object.freeze([[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [4, 5], [5, 6], [6, 7], [7, 5]]) }),
+        Object.freeze({ name: 'VIRGO', stars: Object.freeze([[0.22, 0.36], [0.38, 0.46], [0.50, 0.34], [0.62, 0.48], [0.78, 0.42], [0.48, 0.68], [0.34, 0.76]]), lines: Object.freeze([[0, 1], [1, 2], [2, 3], [3, 4], [1, 5], [5, 6], [3, 5]]) }),
+        Object.freeze({ name: 'LIBRA', stars: Object.freeze([[0.50, 0.26], [0.28, 0.48], [0.72, 0.48], [0.34, 0.76], [0.66, 0.76]]), lines: Object.freeze([[0, 1], [0, 2], [1, 2], [1, 3], [2, 4]]) }),
+        Object.freeze({ name: 'ESCORPIO', stars: Object.freeze([[0.24, 0.30], [0.28, 0.44], [0.26, 0.58], [0.38, 0.46], [0.50, 0.54], [0.58, 0.68], [0.68, 0.76], [0.78, 0.72], [0.80, 0.62]]), lines: Object.freeze([[0, 3], [1, 3], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8]]) }),
+        Object.freeze({ name: 'SAGITARIO', stars: Object.freeze([[0.26, 0.58], [0.42, 0.46], [0.54, 0.44], [0.68, 0.52], [0.64, 0.70], [0.38, 0.70], [0.52, 0.28]]), lines: Object.freeze([[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [1, 6], [2, 6]]) }),
+        Object.freeze({ name: 'CAPRICORNIO', stars: Object.freeze([[0.20, 0.38], [0.42, 0.44], [0.66, 0.34], [0.80, 0.46], [0.64, 0.68], [0.40, 0.68]]), lines: Object.freeze([[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]]) }),
+        Object.freeze({ name: 'ACUARIO', stars: Object.freeze([[0.18, 0.38], [0.34, 0.32], [0.48, 0.42], [0.62, 0.36], [0.78, 0.48], [0.56, 0.62], [0.72, 0.74]]), lines: Object.freeze([[0, 1], [1, 2], [2, 3], [3, 4], [2, 5], [5, 6]]) }),
+        Object.freeze({ name: 'PISCIS', stars: Object.freeze([[0.22, 0.32], [0.30, 0.48], [0.38, 0.64], [0.50, 0.74], [0.64, 0.60], [0.76, 0.46], [0.72, 0.32]]), lines: Object.freeze([[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]]) })
+    ]);
+
+    const pad = (value) => String(value).padStart(2, '0');
+
+    // Trazado SVG de un engranaje recto centrado en (0, 0).
+    function createGearPath(outerR, teeth, toothDepth) {
+        let d = '';
+        const step = (Math.PI * 2) / teeth;
+        const rBase = outerR - toothDepth;
+        const point = (r, a) => `${(Math.cos(a) * r).toFixed(2)},${(Math.sin(a) * r).toFixed(2)}`;
+        for (let i = 0; i < teeth; i++) {
+            const a0 = i * step;
+            const a1 = a0 + step * TOOTH_BASE_END;
+            const a2 = a0 + step * TOOTH_OUTER_START;
+            const a3 = a0 + step * TOOTH_OUTER_END;
+            const a4 = a0 + step * TOOTH_BASE_RETURN;
+            d += (i === 0 ? `M ${point(rBase, a0)} ` : `L ${point(rBase, a0)} `);
+            d += `L ${point(rBase, a1)} L ${point(outerR, a2)} L ${point(outerR, a3)} L ${point(rBase, a4)} `;
+        }
+        return d + 'Z';
+    }
+
+    // Ángulos de las agujas analógicas en grados.
+    function computeHandAngles({
+        hours = 0,
+        minutes = 0,
+        seconds = 0,
+        milliseconds = 0,
+        sweepMode = false,
+        reducedMotion = false
+    } = {}) {
+        const second = sweepMode
+            ? (seconds + milliseconds / 1000) * DEGREES_PER_SECOND
+            : seconds * DEGREES_PER_SECOND;
+        const minute = (minutes + (reducedMotion ? 0 : seconds / 60)) * DEGREES_PER_MINUTE;
+        const hour = ((hours % 12) + (reducedMotion ? 0 : minutes / 60 + seconds / 3600)) * DEGREES_PER_HOUR;
+        return { hour, minute, second };
+    }
+
+    function formatSvgRotation(degrees, cx = SVG_CENTER, cy = SVG_CENTER) {
+        return `rotate(${degrees.toFixed(2)} ${cx} ${cy})`;
+    }
+
+    function formatIsoTime(date) {
+        return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }
+
+    // Hora visible según la preferencia: HH:MM:SS en 24 h o hh:MM:SS a. m./p. m. en 12 h.
+    function formatClockTime(date, hourFormat = DEFAULT_HOUR_FORMAT) {
+        if (hourFormat === '12') {
+            const hours = date.getHours();
+            const period = hours < 12 ? 'a. m.' : 'p. m.';
+            const hour12 = hours % 12 || 12;
+            return `${pad(hour12)}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${period}`;
+        }
+        return formatIsoTime(date);
+    }
+
+    function formatIsoDate(date) {
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }
+
+    function formatIsoDateTime(date) {
+        return `${formatIsoDate(date)}T${formatIsoTime(date)}`;
+    }
+
+    function formatLocalDate(date) {
+        return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+    }
+
+    function normalizeHourFormat(value) {
+        return value === '12' ? '12' : DEFAULT_HOUR_FORMAT;
+    }
+
+    function nextHourFormat(value) {
+        return normalizeHourFormat(value) === '12' ? '24' : '12';
+    }
+
+    function normalizeTheme(value) {
+        return value === 'oro' ? 'oro' : DEFAULT_THEME;
+    }
+
+    function nextTheme(value) {
+        return normalizeTheme(value) === 'cian' ? 'oro' : 'cian';
+    }
+
+    function getConstellationPoints(sign, width, height, padX = 16, padY = 10) {
+        return sign.stars.map(([nx, ny]) => ({
+            x: padX + nx * (width - padX * 2),
+            y: padY + ny * (height - padY * 2)
+        }));
+    }
+
+    function nextConstellationIndex(currentIndex, length = ZODIAC_CONSTELLATIONS.length) {
+        if (!Number.isFinite(length) || length <= 0) return 0;
+        return (currentIndex + 1) % length;
+    }
+
+    root.ClockCore = Object.freeze({
+        VIEWBOX_SIZE,
+        SVG_CENTER,
+        DIAL_RADIUS,
+        DEFAULT_HOUR_FORMAT,
+        HOUR_FORMATS,
+        DEFAULT_THEME,
+        THEMES,
+        GEAR_SPECS,
+        ZODIAC_CONSTELLATIONS,
+        createGearPath,
+        computeHandAngles,
+        formatSvgRotation,
+        formatIsoTime,
+        formatClockTime,
+        formatIsoDate,
+        formatIsoDateTime,
+        formatLocalDate,
+        normalizeHourFormat,
+        nextHourFormat,
+        normalizeTheme,
+        nextTheme,
+        getConstellationPoints,
+        nextConstellationIndex
+    });
+})(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -13,6 +13,14 @@ export default [
   },
   js.configs.recommended,
   {
+    files: ['sw.js'],
+    languageOptions: {
+      globals: {
+        ...globals.serviceworker,
+      },
+    },
+  },
+  {
     files: ['**/*.js', '**/*.mjs'],
     languageOptions: {
       ecmaVersion: 2022,

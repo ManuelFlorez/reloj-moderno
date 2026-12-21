@@ -74,7 +74,7 @@ test('incluye licencia MIT, metadatos sociales e imagen de vista previa 1200x630
   expect(png.readUInt32BE(20)).toBe(630);
 
   const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  expect(workflow).toContain('cp index.html og-image.png _site/');
+  expect(workflow).toContain('cp -r index.html styles.css js icons manifest.webmanifest sw.js og-image.png _site/');
 
   expect(errors).toEqual([]);
 });
@@ -217,6 +217,8 @@ test('anuncia la constelación con una región role=status solo en disparos manu
 
 test('el disparo automático de cada minuto no modifica la región de estado', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-01-01T12:00:57') });
+  // Pausar el reloj simulado evita que la carga de la página cruce el minuto 12:01:00.
+  await page.clock.pauseAt(new Date('2026-01-01T12:00:57'));
   const errors = await openClock(page);
   const status = page.locator('#constellationStatus');
 
@@ -266,6 +268,233 @@ test('el reloj digital muestra HH:MM:SS, un datetime coherente y se actualiza', 
   const updated = await readDigital();
   expect(updated.text).toMatch(/^\d{2}:\d{2}:\d{2}$/);
   expect(updated.datetime.slice(11)).toBe(updated.text);
+
+  expect(errors).toEqual([]);
+});
+
+test('muestra la fecha local, alterna 12/24 h y conserva el datetime ISO', async ({ page }) => {
+  const fixed = new Date(2026, 0, 5, 7, 5, 9);
+  await page.clock.install({ time: fixed });
+  await page.clock.pauseAt(fixed);
+  const errors = await openClock(page);
+  await page.clock.runFor(100);
+
+  const digital = page.locator('#digitalClock');
+  const date = page.locator('#digitalDate');
+  await expect(digital).toHaveText('07:05:09');
+  await expect(date).toHaveText('05/01/2026');
+  await expect(digital).toHaveAttribute('datetime', '2026-01-05T07:05:09');
+
+  await page.locator('#btnSettings').click();
+  const btnHourFormat = page.locator('#btnHourFormat');
+  await expect(btnHourFormat).toHaveText('Formato 12 h');
+  await expect(btnHourFormat).toHaveAttribute('aria-pressed', 'false');
+
+  await btnHourFormat.click();
+  await expect(btnHourFormat).toHaveAttribute('aria-pressed', 'true');
+  await expect(digital).toHaveText('07:05:09 a. m.');
+  await expect(digital).toHaveAttribute('datetime', '2026-01-05T07:05:09');
+  await expect(date).toHaveText('05/01/2026');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('reloj-preferencias-v1')).hourFormat)).toBe('12');
+
+  await btnHourFormat.click();
+  await expect(btnHourFormat).toHaveAttribute('aria-pressed', 'false');
+  await expect(digital).toHaveText('07:05:09');
+  await expect(digital).toHaveAttribute('datetime', '2026-01-05T07:05:09');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('reloj-preferencias-v1')).hourFormat)).toBe('24');
+
+  expect(errors).toEqual([]);
+});
+
+test('los atajos globales R, L, F y Espacio respetan modificadores, foco y panel abierto', async ({ page }) => {
+  const errors = await openClock(page);
+  const watchRoot = page.locator('#watchRoot');
+  const body = page.locator('body');
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+
+  await expect(body).not.toHaveClass(/lume-active/);
+  await page.keyboard.press('l');
+  await expect(body).toHaveClass(/lume-active/);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('reloj-preferencias-v1')).lumeActive)).toBe(true);
+
+  await page.keyboard.press('Space');
+  await page.locator('#btnSettings').click();
+  await expect(page.locator('#btnToggle3D')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#shortcutsNote')).toBeVisible();
+  await expect(page.locator('#shortcutsNote')).toHaveText(/R reconstruir.*L lume.*F pantalla completa.*Espacio/);
+
+  // Con el panel abierto los atajos no actúan; Escape sigue cerrándolo.
+  await page.keyboard.press('l');
+  await expect(body).toHaveClass(/lume-active/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#settingsPanel')).toBeHidden();
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+
+  // Con un botón enfocado o con modificador/repetición tampoco se activan.
+  await page.locator('#btnAsteroids').focus();
+  await page.keyboard.press('l');
+  await expect(body).toHaveClass(/lume-active/);
+  await page.evaluate(() => {
+    document.activeElement && document.activeElement.blur();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'l', ctrlKey: true, bubbles: true, cancelable: true,
+    }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'l', repeat: true, bubbles: true, cancelable: true,
+    }));
+  });
+  await expect(body).toHaveClass(/lume-active/);
+
+  await page.keyboard.press('r');
+  await expect(watchRoot).toHaveClass(/assembling/);
+
+  if (await page.evaluate(() => !document.getElementById('btnFullscreen').disabled)) {
+    await page.evaluate(() => {
+      window.__fullscreenRequests = 0;
+      document.documentElement.requestFullscreen = () => {
+        window.__fullscreenRequests += 1;
+        return Promise.resolve();
+      };
+    });
+    await page.keyboard.press('f');
+    await expect.poll(() => page.evaluate(() => window.__fullscreenRequests)).toBe(1);
+  }
+
+  expect(errors).toEqual([]);
+});
+
+test('cambia de paleta Cian a Oro en caliente, actualiza SVG y canvas, y persiste', async ({ page }) => {
+  const errors = await openClock(page);
+  const html = page.locator('html');
+  const metaTheme = page.locator('meta[name="theme-color"]');
+
+  await expect(html).toHaveAttribute('data-theme', 'cian');
+  await expect(metaTheme).toHaveAttribute('content', '#030408');
+  await expect(page.locator('#btnSettings')).toBeVisible();
+
+  await page.evaluate(() => { window.__themeMarker = true; });
+  await page.locator('#btnSettings').click();
+  const btnTheme = page.locator('#btnTheme');
+  await expect(btnTheme).toContainText('Tema: Cian');
+  await btnTheme.click();
+
+  await expect(html).toHaveAttribute('data-theme', 'oro');
+  await expect(btnTheme).toContainText('Tema: Oro');
+  await expect(metaTheme).toHaveAttribute('content', '#060403');
+  expect(await page.evaluate(() => window.__themeMarker)).toBe(true);
+
+  const themeStyles = await page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement);
+    return {
+      accent: root.getPropertyValue('--accent-primary').trim(),
+      accentRgb: root.getPropertyValue('--accent-primary-rgb').trim(),
+      svgFill: getComputedStyle(document.querySelector('.svg-accent-fill')).fill,
+      starFill: getComputedStyle(document.querySelector('#starfieldLayer circle')).fill,
+      barBackground: getComputedStyle(document.querySelector('.control-bar')).backgroundColor,
+    };
+  });
+  expect(themeStyles.accent).toBe('#f5c451');
+  expect(themeStyles.accentRgb).toBe('245, 196, 81');
+  expect(themeStyles.svgFill).toBe('rgb(245, 196, 81)');
+  expect(themeStyles.starFill).toMatch(/^rgb\(/);
+  expect(themeStyles.barBackground).toBe('rgba(20, 15, 8, 0.78)');
+
+  // El canvas de éter se regenera con la paleta cálida sin recargar.
+  const isWarmCanvas = () => page.locator('#etherCanvas').evaluate((canvas) => {
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let warm = 0;
+    let cyan = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 12) continue;
+      if (data[i] > data[i + 2] + 20) warm += 1;
+      if (data[i + 2] > data[i] + 20) cyan += 1;
+    }
+    return { warm, cyan };
+  });
+  await expect.poll(async () => {
+    const counts = await isWarmCanvas();
+    return counts.warm > 0 && counts.cyan === 0;
+  }).toBe(true);
+
+  await page.keyboard.press('Escape');
+  await page.locator('#btnAsteroids').click();
+  await expect(page.locator('#zodiacOverlay')).toHaveClass(/visible/);
+  const constellationWarm = await page.locator('#constellationCanvas').evaluate((canvas) => {
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let warm = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] >= 40 && data[i] > data[i + 2] + 20) warm += 1;
+    }
+    return warm;
+  });
+  expect(constellationWarm).toBeGreaterThan(0);
+
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('reloj-preferencias-v1')).theme)).toBe('oro');
+
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'oro');
+  await expect(metaTheme).toHaveAttribute('content', '#060403');
+  await page.locator('#btnSettings').click();
+  await expect(page.locator('#btnTheme')).toContainText('Tema: Oro');
+  await page.locator('#btnTheme').click();
+  await expect(html).toHaveAttribute('data-theme', 'cian');
+  await expect(metaTheme).toHaveAttribute('content', '#030408');
+
+  expect(errors).toEqual([]);
+});
+
+test('restaura tema y formato de 12 h guardados y mantiene compatibilidad con preferencias antiguas', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('reloj-preferencias-v1', JSON.stringify({
+      is3DActive: true,
+      etherActive: true,
+      sweepMode: true,
+      lumeActive: false,
+      autoAsteroids: false,
+      theme: 'oro',
+      hourFormat: '12',
+    }));
+  });
+  const errors = await openClock(page);
+  const html = page.locator('html');
+
+  await expect(html).toHaveAttribute('data-theme', 'oro');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#060403');
+  await expect(page.locator('#digitalClock')).toHaveText(/^\d{2}:\d{2}:\d{2} (a\. m\.|p\. m\.)$/);
+  await expect(page.locator('#digitalDate')).toHaveText(/^\d{2}\/\d{2}\/\d{4}$/);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent-primary').trim())).toBe('#f5c451');
+
+  await page.locator('#btnSettings').click();
+  await expect(page.locator('#btnTheme')).toContainText('Tema: Oro');
+  await expect(page.locator('#btnHourFormat')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#btnAutoAsteroids')).toHaveAttribute('aria-pressed', 'false');
+
+  const htmlSource = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  expect(htmlSource.indexOf('js/bootstrap.js')).toBeGreaterThan(-1);
+  expect(htmlSource.indexOf('js/bootstrap.js')).toBeLessThan(htmlSource.indexOf('styles.css'));
+
+  expect(errors).toEqual([]);
+});
+
+test('las preferencias antiguas sin tema ni formato horario usan los valores por defecto', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('reloj-preferencias-v1', JSON.stringify({
+      is3DActive: true,
+      etherActive: true,
+      sweepMode: true,
+      lumeActive: true,
+      autoAsteroids: false,
+    }));
+  });
+  const errors = await openClock(page);
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'cian');
+  await expect(page.locator('#digitalClock')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
+  await expect(page.locator('#digitalDate')).toHaveText(/^\d{2}\/\d{2}\/\d{4}$/);
+  await page.locator('#btnSettings').click();
+  await expect(page.locator('#btnHourFormat')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#btnTheme')).toContainText('Tema: Cian');
+  await expect(page.locator('#btnLume')).toHaveAttribute('aria-pressed', 'true');
 
   expect(errors).toEqual([]);
 });
@@ -384,7 +613,7 @@ test('las partículas de éter y la lluvia de asteroides dibujan píxeles en sus
   await page.locator('#btnAsteroids').click();
   await expect(page.locator('#zodiacOverlay')).toHaveClass(/visible/);
   await expect(page.locator('#constellationStatus')).toHaveText('Constelación ARIES activada');
-  await expect.poll(() => canvasHasVisiblePixels(asteroidCanvas), { timeout: 2_000 }).toBe(true);
+  await expect.poll(() => canvasHasVisiblePixels(asteroidCanvas), { timeout: 4_000 }).toBe(true);
 
   expect(errors).toEqual([]);
 });

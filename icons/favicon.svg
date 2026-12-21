@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Reloj Híbrido Moderno Místico 3D">
+    <defs>
+        <radialGradient id="fondo" cx="50%" cy="42%" r="72%">
+            <stop offset="0%" stop-color="#131a2c"/>
+            <stop offset="58%" stop-color="#070b16"/>
+            <stop offset="100%" stop-color="#030408"/>
+        </radialGradient>
+        <linearGradient id="anillo" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#00f2ff"/>
+            <stop offset="52%" stop-color="#a855f7"/>
+            <stop offset="100%" stop-color="#e6c687"/>
+        </linearGradient>
+    </defs>
+    <rect width="512" height="512" fill="url(#fondo)"/>
+    <circle cx="256" cy="256" r="168" fill="none" stroke="url(#anillo)" stroke-width="14"/>
+    <circle cx="256" cy="256" r="142" fill="none" stroke="#1e293b" stroke-width="4"/>
+    <g fill="#e6c687">
+        <circle cx="256" cy="120" r="7"/>
+        <circle cx="392" cy="256" r="7"/>
+        <circle cx="256" cy="392" r="7"/>
+        <circle cx="120" cy="256" r="7"/>
+    </g>
+    <g stroke="#e2e8f0" stroke-linecap="round">
+        <line x1="256" y1="256" x2="256" y2="152" stroke-width="20"/>
+        <line x1="256" y1="256" x2="340" y2="304" stroke-width="14"/>
+    </g>
+    <line x1="204" y1="304" x2="318" y2="204" stroke="#00f2ff" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="256" cy="256" r="22" fill="#a855f7"/>
+    <circle cx="256" cy="256" r="8" fill="#e6c687"/>
+</svg>
