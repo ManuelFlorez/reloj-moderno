@@ -886,6 +886,7 @@
     const btnTheme = document.getElementById('btnTheme');
     const themeLabel = document.getElementById('themeLabel');
     const btnSettings = document.getElementById('btnSettings');
+    const btnCloseSettings = document.getElementById('btnCloseSettings');
     const settingsPanel = document.getElementById('settingsPanel');
     const reducedMotionNote = document.getElementById('reducedMotionNote');
     const fsLabel = document.getElementById('fsLabel');
@@ -922,7 +923,7 @@
 
         btnHourFormat.setAttribute('aria-pressed', String(hourFormat === '12'));
         themeLabel.textContent = `Tema: ${Core.THEMES[theme].label}`;
-        btnTheme.setAttribute('aria-label', `Cambiar paleta de color (actual: ${Core.THEMES[theme].label})`);
+        btnTheme.setAttribute('aria-label', `Tema: ${Core.THEMES[theme].label}. Cambiar paleta de color`);
 
         reducedMotionNote.hidden = !reducedMotion;
     }
@@ -935,17 +936,17 @@
     function openSettings() {
         if (settingsOpen) return;
         settingsOpen = true;
-        settingsPanel.hidden = false;
+        settingsPanel.showModal();
         btnSettings.setAttribute('aria-expanded', 'true');
         btnSettings.title = 'Cerrar ajustes';
         const firstControl = getSettingsFocusables()[0];
         if (firstControl) firstControl.focus();
     }
 
-    function closeSettings({ restoreFocus = false } = {}) {
+    function closeSettings({ restoreFocus = true } = {}) {
         if (!settingsOpen) return;
         settingsOpen = false;
-        settingsPanel.hidden = true;
+        if (settingsPanel.open) settingsPanel.close();
         btnSettings.setAttribute('aria-expanded', 'false');
         btnSettings.title = 'Abrir ajustes';
         if (restoreFocus) btnSettings.focus();
@@ -956,10 +957,30 @@
         else openSettings();
     });
 
-    document.addEventListener('pointerdown', event => {
+    btnCloseSettings.addEventListener('click', () => closeSettings({ restoreFocus: true }));
+
+    // Escape se gestiona con el evento cancel nativo del diálogo.
+    settingsPanel.addEventListener('cancel', event => {
+        event.preventDefault();
+        closeSettings({ restoreFocus: true });
+    });
+
+    // Sincroniza el estado si el diálogo se cierra por otra vía.
+    settingsPanel.addEventListener('close', () => {
         if (!settingsOpen) return;
-        if (settingsPanel.contains(event.target) || btnSettings.contains(event.target)) return;
-        closeSettings();
+        settingsOpen = false;
+        btnSettings.setAttribute('aria-expanded', 'false');
+        btnSettings.title = 'Abrir ajustes';
+        btnSettings.focus();
+    });
+
+    // Un clic en el backdrop cierra el diálogo sin activar controles del fondo.
+    settingsPanel.addEventListener('click', event => {
+        if (event.target !== settingsPanel || event.detail === 0) return;
+        const rect = settingsPanel.getBoundingClientRect();
+        const inside = event.clientX >= rect.left && event.clientX <= rect.right
+            && event.clientY >= rect.top && event.clientY <= rect.bottom;
+        if (!inside) closeSettings({ restoreFocus: true });
     });
 
     function toggle3D() {
@@ -1069,26 +1090,22 @@
             handleGlobalShortcuts(event);
             return;
         }
-        if (event.key === 'Escape') {
+        // El diálogo nativo bloquea el fondo, pero el foco se cicla explícitamente
+        // para que Tab no salga del panel en navegadores que no lo envuelven.
+        if (event.key !== 'Tab') return;
+        const focusables = getSettingsFocusables();
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
             event.preventDefault();
-            closeSettings({ restoreFocus: true });
-            return;
-        }
-        if (event.key === 'Tab') {
-            const focusables = getSettingsFocusables();
-            if (focusables.length === 0) return;
-            const first = focusables[0];
-            const last = focusables[focusables.length - 1];
-            if (!settingsPanel.contains(document.activeElement)) {
-                event.preventDefault();
-                first.focus();
-            } else if (event.shiftKey && document.activeElement === first) {
-                event.preventDefault();
-                last.focus();
-            } else if (!event.shiftKey && document.activeElement === last) {
-                event.preventDefault();
-                first.focus();
-            }
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        } else if (!settingsPanel.contains(document.activeElement)) {
+            event.preventDefault();
+            first.focus();
         }
     });
 
