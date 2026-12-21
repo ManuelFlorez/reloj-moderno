@@ -33,6 +33,37 @@
         return typeof storedPreferences[key] === 'boolean' ? storedPreferences[key] : fallback;
     }
 
+    let hourFormat = Core.normalizeHourFormat(storedPreferences.hourFormat);
+    let theme = Core.normalizeTheme(storedPreferences.theme);
+
+    function updateThemeMeta(value) {
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', Core.THEMES[value].themeColor);
+    }
+
+    document.documentElement.dataset.theme = theme;
+    updateThemeMeta(theme);
+
+    // Los canvas leen los tokens CSS del tema activo en cada cambio.
+    function readThemePalette() {
+        const styles = getComputedStyle(document.documentElement);
+        const token = (name, fallback) => styles.getPropertyValue(name).trim() || fallback;
+        const primary = token('--accent-primary-rgb', '0, 242, 255');
+        const secondary = token('--accent-secondary-rgb', '168, 85, 247');
+        const tertiary = token('--accent-tertiary-rgb', '230, 198, 135');
+        return {
+            etherColors: [tertiary, primary, secondary],
+            constellation: { primary, secondary, tertiary },
+            asteroidPalettes: [
+                { core: token('--accent-primary-pale-rgb', '235, 252, 255'), trail: primary },
+                { core: token('--accent-secondary-pale-rgb', '245, 232, 255'), trail: secondary },
+                { core: '255, 255, 255', trail: token('--accent-primary-light-rgb', '165, 243, 252') }
+            ]
+        };
+    }
+
+    let themePalette = readThemePalette();
+
     function savePreferences() {
         try {
             window.localStorage.setItem(PREFERENCES_KEY, JSON.stringify({
@@ -40,7 +71,9 @@
                 etherActive,
                 sweepMode,
                 lumeActive,
-                autoAsteroids
+                autoAsteroids,
+                hourFormat,
+                theme
             }));
         } catch {
             // Almacenamiento no disponible (modo privado, políticas del navegador)
@@ -65,7 +98,7 @@
                 cx: 400 + Math.cos(a) * r,
                 cy: 400 + Math.sin(a) * r,
                 r: (i % 5 === 0) ? 1.6 : 0.9,
-                fill: i % 3 === 0 ? '#00f2ff' : (i % 4 === 0 ? '#c084fc' : '#e6c687'),
+                class: i % 3 === 0 ? 'svg-star-primary' : (i % 4 === 0 ? 'svg-star-secondary' : 'svg-star-tertiary'),
                 opacity: 0.32 + (i % 3) * 0.16
             }));
         }
@@ -132,11 +165,11 @@
             }));
             g.appendChild(createSvgEl('rect', {
                 x: 400 - (w - 3.2) / 2, y: y + 2.2, width: w - 3.2, height: h - 4.4, rx: 1,
-                fill: isQuarter ? '#00f2ff' : '#c084fc', class: 'lume-glow'
+                class: isQuarter ? 'lume-glow svg-accent-fill' : 'lume-glow svg-secondary-soft-fill'
             }));
             g.appendChild(createSvgEl('circle', {
                 cx: 400, cy: 128, r: isQuarter ? 3.2 : 1.8,
-                fill: isQuarter ? '#00f2ff' : 'rgba(168, 85, 247, 0.72)', class: 'lume-glow'
+                class: isQuarter ? 'lume-glow svg-accent-fill' : 'lume-glow svg-secondary-fill-72'
             }));
             layer.appendChild(g);
         }
@@ -204,11 +237,12 @@
         const padY = 10;
         const pts = Core.getConstellationPoints(sign, w, h, padX, padY);
 
-        // Líneas de conexión sutiles en cian/amatista
+        // Líneas de conexión sutiles con los colores del tema activo
+        const palette = themePalette.constellation;
         const lineGrad = cCtx.createLinearGradient(0, 0, w, h);
-        lineGrad.addColorStop(0, 'rgba(0, 242, 255, 0.68)');
-        lineGrad.addColorStop(0.55, 'rgba(168, 85, 247, 0.65)');
-        lineGrad.addColorStop(1, 'rgba(230, 198, 135, 0.68)');
+        lineGrad.addColorStop(0, `rgba(${palette.primary}, 0.68)`);
+        lineGrad.addColorStop(0.55, `rgba(${palette.secondary}, 0.65)`);
+        lineGrad.addColorStop(1, `rgba(${palette.tertiary}, 0.68)`);
 
         cCtx.strokeStyle = lineGrad;
         cCtx.lineWidth = 1.25;
@@ -224,7 +258,9 @@
             const r = idx % 2 === 0 ? 3.2 : 2.3;
             const halo = cCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3.8);
             halo.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-            halo.addColorStop(0.35, idx % 2 === 0 ? 'rgba(0, 242, 255, 0.5)' : 'rgba(168, 85, 247, 0.45)');
+            halo.addColorStop(0.35, idx % 2 === 0
+                ? `rgba(${palette.primary}, 0.5)`
+                : `rgba(${palette.secondary}, 0.45)`);
             halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
             cCtx.fillStyle = halo;
             cCtx.beginPath();
@@ -257,19 +293,14 @@
     let canvasHeight = 0;
     let canvasDpr = 0;
 
-    const ASTEROID_PALETTES = [
-        { core: '235, 252, 255', trail: '0, 242, 255' },
-        { core: '245, 232, 255', trail: '168, 85, 247' },
-        { core: '255, 255, 255', trail: '165, 243, 252' }
-    ];
     const HALO_SPRITE_SIZE = 128;
     const TRAIL_SPRITE_WIDTH = 256;
     const TRAIL_SPRITE_HEIGHT = 32;
     const TRAIL_HEAD_X = TRAIL_SPRITE_HEIGHT / 4;
 
     // Sprites reutilizables: evitan crear gradientes y cadenas de color en cada frame.
-    function createAsteroidSprites() {
-        return ASTEROID_PALETTES.map(palette => {
+    function createAsteroidSprites(palettes = themePalette.asteroidPalettes) {
+        return palettes.map(palette => {
             const halo = document.createElement('canvas');
             halo.width = HALO_SPRITE_SIZE;
             halo.height = HALO_SPRITE_SIZE;
@@ -307,7 +338,7 @@
         });
     }
 
-    const asteroidSprites = createAsteroidSprites();
+    let asteroidSprites = createAsteroidSprites();
 
     function clearAsteroidSpawnTimers() {
         asteroidSpawnTimers.forEach(timer => clearTimeout(timer));
@@ -356,7 +387,7 @@
             ETHER_MOTE_MAX,
             Math.max(ETHER_MOTE_MIN, Math.round(canvasWidth * canvasHeight / ETHER_MOTE_DIVISOR))
         );
-        const colors = ['230, 198, 135', '0, 242, 255', '168, 85, 247'];
+        const colors = themePalette.etherColors;
         for (let i = 0; i < count; i++) {
             const alpha = 0.22 + Math.random() * 0.52;
             etherMotes.push({
@@ -404,7 +435,8 @@
             const angle = (Math.PI / 4) + (Math.random() - 0.5) * 0.22;
             const speed = 340 + Math.random() * 340;
             const size = 2.6 + Math.random() * 4.4;
-            const sprite = asteroidSprites[Math.floor(Math.random() * asteroidSprites.length)];
+            const spriteIdx = Math.floor(Math.random() * asteroidSprites.length);
+            const sprite = asteroidSprites[spriteIdx];
 
             const vertices = [];
             const vCount = 6 + Math.floor(Math.random() * 3);
@@ -422,7 +454,7 @@
                 trailLen: 115 + Math.random() * 185,
                 rotation: Math.random() * Math.PI * 2,
                 rotSpeed: (Math.random() - 0.5) * 4.5,
-                sprite, vertices
+                spriteIdx, sprite, vertices
             });
             restartClockUpdates();
         }, delayMs);
@@ -482,6 +514,7 @@
                     r: 0.7 + Math.random() * 1.4,
                     life: 0.45 + Math.random() * 0.5,
                     maxLife: 0.95,
+                    spriteIdx: a.spriteIdx,
                     fillStyle: a.sprite.debrisFillStyle
                 });
             }
@@ -688,6 +721,7 @@
     const minuteEl = document.getElementById('minuteHand');
     const secondEl = document.getElementById('secondHand');
     const digitalEl = document.getElementById('digitalClock');
+    const digitalDateEl = document.getElementById('digitalDate');
     const balanceRotor = document.getElementById('balanceRotor');
     const moonRotor = document.getElementById('moonDiscRotor');
 
@@ -700,6 +734,24 @@
     let lastMinuteTransform = '';
     let lastSecondTransform = '';
     let lastDigitalText = '';
+    let lastDigitalDateTime = '';
+    let lastDigitalDate = '';
+
+    function renderDigitalClock(d) {
+        const digitalText = Core.formatClockTime(d, hourFormat);
+        const isoDateTime = Core.formatIsoDateTime(d);
+        if (digitalText !== lastDigitalText || isoDateTime !== lastDigitalDateTime) {
+            lastDigitalText = digitalText;
+            lastDigitalDateTime = isoDateTime;
+            digitalEl.textContent = digitalText;
+            digitalEl.setAttribute('datetime', isoDateTime);
+        }
+        const localDate = Core.formatLocalDate(d);
+        if (localDate !== lastDigitalDate) {
+            lastDigitalDate = localDate;
+            digitalDateEl.textContent = localDate;
+        }
+    }
 
     function scheduleClockUpdate() {
         if (document.hidden || animationFrameId !== null || reducedMotionTimer !== null) return;
@@ -761,12 +813,7 @@
             lastHourTransform = hrTransform;
         }
 
-        const digitalText = Core.formatClockTime(d);
-        if (digitalText !== lastDigitalText) {
-            lastDigitalText = digitalText;
-            digitalEl.textContent = digitalText;
-            digitalEl.setAttribute('datetime', Core.formatIsoDateTime(d));
-        }
+        renderDigitalClock(d);
 
         // Lluvia automática de asteroides + constelación cada minuto (segundo 00)
         const minuteKey = `${hours}:${min}`;
@@ -835,6 +882,9 @@
     const btnLume = document.getElementById('btnLume');
     const btnAutoAsteroids = document.getElementById('btnAutoAsteroids');
     const btnFullscreen = document.getElementById('btnFullscreen');
+    const btnHourFormat = document.getElementById('btnHourFormat');
+    const btnTheme = document.getElementById('btnTheme');
+    const themeLabel = document.getElementById('themeLabel');
     const btnSettings = document.getElementById('btnSettings');
     const settingsPanel = document.getElementById('settingsPanel');
     const reducedMotionNote = document.getElementById('reducedMotionNote');
@@ -869,6 +919,10 @@
         btnAutoAsteroids.title = reducedMotion
             ? 'No disponible con movimiento reducido'
             : 'Activar o desactivar la lluvia automática de asteroides cada minuto';
+
+        btnHourFormat.setAttribute('aria-pressed', String(hourFormat === '12'));
+        themeLabel.textContent = `Tema: ${Core.THEMES[theme].label}`;
+        btnTheme.setAttribute('aria-label', `Cambiar paleta de color (actual: ${Core.THEMES[theme].label})`);
 
         reducedMotionNote.hidden = !reducedMotion;
     }
@@ -908,8 +962,113 @@
         closeSettings();
     });
 
+    function toggle3D() {
+        is3DActive = !is3DActive;
+        if (!is3DActive) resetTilt(true);
+        syncControls();
+        savePreferences();
+    }
+
+    function toggleLume() {
+        lumeActive = !lumeActive;
+        syncControls();
+        savePreferences();
+    }
+
+    function toggleHourFormat() {
+        hourFormat = Core.nextHourFormat(hourFormat);
+        lastDigitalText = '';
+        lastDigitalDateTime = '';
+        renderDigitalClock(new Date());
+        syncControls();
+        savePreferences();
+    }
+
+    function applyTheme(nextTheme) {
+        theme = Core.normalizeTheme(nextTheme);
+        document.documentElement.dataset.theme = theme;
+        updateThemeMeta(theme);
+        themePalette = readThemePalette();
+        asteroidSprites = createAsteroidSprites();
+        asteroids.forEach(a => { a.sprite = asteroidSprites[a.spriteIdx]; });
+        debris.forEach(p => { p.fillStyle = asteroidSprites[p.spriteIdx].debrisFillStyle; });
+        if (canvasWidth > 0) initEtherMotes();
+        if (zodiacIdx >= 0) drawConstellation(Core.ZODIAC_CONSTELLATIONS[zodiacIdx]);
+        if (etherActive) restartClockUpdates();
+        syncControls();
+    }
+
+    function toggleTheme() {
+        applyTheme(Core.nextTheme(theme));
+        savePreferences();
+    }
+
+    const fullscreenSupported = Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+    if (!fullscreenSupported) {
+        btnFullscreen.disabled = true;
+        btnFullscreen.title = 'Pantalla completa no disponible en este navegador';
+    }
+
+    function toggleFullscreen() {
+        if (!fullscreenSupported) return;
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+            document.exitFullscreen().catch(() => {});
+        }
+    }
+
+    const INTERACTIVE_SELECTOR = [
+        'button',
+        'a[href]',
+        'input',
+        'select',
+        'textarea',
+        'summary',
+        '[contenteditable=""]',
+        '[contenteditable="true"]',
+        '[role="button"]',
+        '[role="link"]',
+        '[role="checkbox"]',
+        '[role="switch"]',
+        '[role="textbox"]',
+        '[role="slider"]'
+    ].join(', ');
+
+    function isInteractiveElement(element) {
+        return element instanceof Element && Boolean(element.closest(INTERACTIVE_SELECTOR));
+    }
+
+    function handleGlobalShortcuts(event) {
+        if (event.defaultPrevented || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) {
+            return;
+        }
+        if (settingsOpen) return;
+        if (isInteractiveElement(event.target) || isInteractiveElement(document.activeElement)) return;
+
+        if (event.code === 'Space' || event.key === ' ') {
+            event.preventDefault();
+            toggle3D();
+            return;
+        }
+        const key = event.key.toLowerCase();
+        if (key === 'r') {
+            event.preventDefault();
+            runAssemblySequence();
+        } else if (key === 'l') {
+            event.preventDefault();
+            toggleLume();
+        } else if (key === 'f') {
+            event.preventDefault();
+            toggleFullscreen();
+        }
+    }
+
     document.addEventListener('keydown', event => {
-        if (!settingsOpen) return;
+        if (!settingsOpen) {
+            handleGlobalShortcuts(event);
+            return;
+        }
         if (event.key === 'Escape') {
             event.preventDefault();
             closeSettings({ restoreFocus: true });
@@ -933,12 +1092,7 @@
         }
     });
 
-    btnToggle3D.addEventListener('click', () => {
-        is3DActive = !is3DActive;
-        if (!is3DActive) resetTilt(true);
-        syncControls();
-        savePreferences();
-    });
+    btnToggle3D.addEventListener('click', toggle3D);
 
     btnToggleEther.addEventListener('click', () => {
         etherActive = !etherActive;
@@ -950,11 +1104,7 @@
 
     btnAsteroids.addEventListener('click', () => triggerAsteroidShower(true));
 
-    btnLume.addEventListener('click', () => {
-        lumeActive = !lumeActive;
-        syncControls();
-        savePreferences();
-    });
+    btnLume.addEventListener('click', toggleLume);
 
     btnSweep.addEventListener('click', () => {
         sweepMode = !sweepMode;
@@ -970,20 +1120,9 @@
         savePreferences();
     });
 
-    const fullscreenSupported = Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen);
-    if (!fullscreenSupported) {
-        btnFullscreen.disabled = true;
-        btnFullscreen.title = 'Pantalla completa no disponible en este navegador';
-    }
-
-    btnFullscreen.addEventListener('click', () => {
-        if (!fullscreenSupported) return;
-        if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen().catch(() => {});
-        } else {
-            document.exitFullscreen().catch(() => {});
-        }
-    });
+    btnHourFormat.addEventListener('click', toggleHourFormat);
+    btnTheme.addEventListener('click', toggleTheme);
+    btnFullscreen.addEventListener('click', toggleFullscreen);
 
     document.addEventListener('fullscreenchange', () => {
         const isFullscreen = Boolean(document.fullscreenElement);

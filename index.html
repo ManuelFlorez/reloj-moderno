@@ -95,29 +95,29 @@
                     </linearGradient>
 
                     <radialGradient id="coreEnergyGrad" cx="50%" cy="50%" r="50%">
-                        <stop offset="0%" stop-color="rgba(0, 242, 255, 0.56)" />
-                        <stop offset="40%" stop-color="rgba(168, 85, 247, 0.34)" />
-                        <stop offset="74%" stop-color="rgba(0, 242, 255, 0.08)" />
+                        <stop offset="0%" class="stop-primary-56" />
+                        <stop offset="40%" class="stop-secondary-34" />
+                        <stop offset="74%" class="stop-primary-08" />
                         <stop offset="100%" stop-color="rgba(0, 0, 0, 0)" />
                     </radialGradient>
 
                     <radialGradient id="amethystCore" cx="35%" cy="30%" r="70%">
-                        <stop offset="0%" stop-color="#f5d0fe" />
-                        <stop offset="42%" stop-color="#a855f7" />
-                        <stop offset="100%" stop-color="#3b0764" />
+                        <stop offset="0%" class="stop-secondary-pale" />
+                        <stop offset="42%" class="stop-secondary" />
+                        <stop offset="100%" class="stop-secondary-dark" />
                     </radialGradient>
 
                     <linearGradient id="secondGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stop-color="#00f2ff" />
-                        <stop offset="50%" stop-color="#c084fc" />
-                        <stop offset="100%" stop-color="#7e22ce" />
+                        <stop offset="0%" class="stop-primary" />
+                        <stop offset="50%" class="stop-secondary-soft" />
+                        <stop offset="100%" class="stop-secondary-mid" />
                     </linearGradient>
 
                     <linearGradient id="arSapphire" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="rgba(165, 243, 252, 0.16)" />
-                        <stop offset="28%" stop-color="rgba(168, 85, 247, 0.05)" />
-                        <stop offset="60%" stop-color="rgba(255, 255, 255, 0)" />
-                        <stop offset="100%" stop-color="rgba(255, 255, 255, 0)" />
+                        <stop offset="0%" class="stop-sapphire-primary" />
+                        <stop offset="28%" class="stop-sapphire-secondary" />
+                        <stop offset="60%" class="stop-transparent" />
+                        <stop offset="100%" class="stop-transparent" />
                     </linearGradient>
 
                     <!-- Regiones ajustadas al contenido real de cada capa más 3σ y el
@@ -164,7 +164,7 @@
             <div class="watch-layer layer-backplate" data-layer="backplate">
                 <svg viewBox="0 0 800 800" class="strong-dim" filter="url(#shadowDeep)">
                     <rect x="720" y="378" width="30" height="44" rx="5" fill="url(#dlcTitanium)" stroke="#07090d" stroke-width="2" />
-                    <line x1="734" y1="382" x2="734" y2="418" stroke="#00f2ff" stroke-width="2" opacity="0.85" />
+                    <line x1="734" y1="382" x2="734" y2="418" class="svg-accent-stroke" stroke-width="2" opacity="0.85" />
                     <rect x="676" y="218" width="24" height="32" rx="4" transform="rotate(-32 688 234)" fill="url(#dlcTitanium)" stroke="#07090d" stroke-width="1.8" />
                     <rect x="676" y="550" width="24" height="32" rx="4" transform="rotate(32 688 566)" fill="url(#dlcTitanium)" stroke="#07090d" stroke-width="1.8" />
                     <circle cx="400" cy="400" r="336" fill="url(#dlcTitanium)" stroke="#06070b" stroke-width="4" />
@@ -181,18 +181,18 @@
                     <!-- Subesfera moderna de fase lunar -->
                     <g id="moonAperture" class="dim-in-lume">
                         <circle cx="400" cy="526" r="48" fill="#060918" stroke="url(#brushedSilver)" stroke-width="2" />
-                        <circle cx="400" cy="526" r="46" fill="none" stroke="#00f2ff" stroke-width="0.9" opacity="0.5" />
+                        <circle cx="400" cy="526" r="46" fill="none" class="svg-accent-stroke" stroke-width="0.9" opacity="0.5" />
                         <g clip-path="url(#moonApertureClip)">
                             <g id="moonDiscRotor" transform="rotate(0 400 526)">
                                 <circle cx="400" cy="526" r="46" fill="#070b22" />
-                                <circle cx="380" cy="502" r="1.3" fill="#e6c687" />
-                                <circle cx="422" cy="508" r="1.2" fill="#00f2ff" />
-                                <circle cx="376" cy="536" r="1" fill="#e2e8f0" />
-                                <circle cx="424" cy="544" r="1.2" fill="#e6c687" />
+                                <circle cx="380" cy="502" r="1.3" class="svg-tertiary-fill" />
+                                <circle cx="422" cy="508" r="1.2" class="svg-accent-fill" />
+                                <circle cx="376" cy="536" r="1" class="svg-ink-fill" />
+                                <circle cx="424" cy="544" r="1.2" class="svg-tertiary-fill" />
                                 <path d="M 400,488 A 14,14 0 1,0 400,516 A 10,10 0 1,1 400,488 Z"
-                                      fill="#e6c687" filter="url(#softGlow)" />
+                                      class="svg-tertiary-fill" filter="url(#softGlow)" />
                                 <path d="M 400,536 A 14,14 0 1,0 400,564 A 10,10 0 1,1 400,536 Z"
-                                      fill="#00f2ff" opacity="0.92" />
+                                      class="svg-accent-fill" opacity="0.92" />
                             </g>
                         </g>
                     </g>
@@ -209,12 +209,12 @@
                               fill="url(#graphiteBridge)" stroke="#475569" stroke-width="1.2" />
                         <path d="M 334,274 L 466,274 L 454,288 L 346,288 Z"
                               fill="url(#brushedSilver)" stroke="#0f172a" stroke-width="1.1" opacity="0.92" />
-                        <circle cx="198" cy="400" r="4.5" fill="#00f2ff" stroke="#0f172a" stroke-width="1" />
-                        <circle cx="602" cy="400" r="4.5" fill="#00f2ff" stroke="#0f172a" stroke-width="1" />
-                        <circle cx="354" cy="281" r="4" fill="#a855f7" stroke="#0f172a" stroke-width="1" />
-                        <circle cx="446" cy="281" r="4" fill="#a855f7" stroke="#0f172a" stroke-width="1" />
-                        <text x="400" y="218" text-anchor="middle" font-size="11.5" font-weight="700" letter-spacing="3.5" fill="#e2e8f0">CHRONOS // 3D</text>
-                        <text x="400" y="233" text-anchor="middle" font-size="8" font-weight="500" letter-spacing="2.8" fill="#00f2ff">DLC TITANIUM • CARBON</text>
+                        <circle cx="198" cy="400" r="4.5" class="svg-accent-fill" stroke="#0f172a" stroke-width="1" />
+                        <circle cx="602" cy="400" r="4.5" class="svg-accent-fill" stroke="#0f172a" stroke-width="1" />
+                        <circle cx="354" cy="281" r="4" class="svg-secondary-fill" stroke="#0f172a" stroke-width="1" />
+                        <circle cx="446" cy="281" r="4" class="svg-secondary-fill" stroke="#0f172a" stroke-width="1" />
+                        <text x="400" y="218" text-anchor="middle" font-size="11.5" font-weight="700" letter-spacing="3.5" class="svg-ink-fill">CHRONOS // 3D</text>
+                        <text x="400" y="233" text-anchor="middle" font-size="8" font-weight="500" letter-spacing="2.8" class="svg-accent-fill">DLC TITANIUM • CARBON</text>
                     </g>
 
                     <!-- Volante regulador oscilando -->
@@ -223,7 +223,7 @@
                             <circle r="30" fill="none" stroke="url(#gearGoldPale)" stroke-width="3.6" />
                             <line x1="-28" y1="0" x2="28" y2="0" stroke="#94a3b8" stroke-width="1.8" />
                             <line x1="0" y1="-28" x2="0" y2="28" stroke="#94a3b8" stroke-width="1.8" />
-                            <circle r="14" fill="none" stroke="#00f2ff" stroke-width="1.1" stroke-dasharray="4 3" />
+                            <circle r="14" fill="none" class="svg-accent-stroke" stroke-width="1.1" stroke-dasharray="4 3" />
                         </g>
                         <circle r="5" fill="url(#amethystCore)" stroke="#0f172a" stroke-width="1" />
                     </g>
@@ -239,8 +239,8 @@
                             M 400,156 A 244,244 0 1,1 400,644 A 244,244 0 1,1 400,156 Z"
                             fill="url(#dlcTitanium)" stroke="#06070b" stroke-width="3" />
                         <circle cx="400" cy="400" r="318" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="1.4" />
-                        <circle cx="400" cy="400" r="264" fill="none" stroke="rgba(0, 242, 255, 0.25)" stroke-width="1.2" />
-                        <circle cx="400" cy="400" r="245" fill="none" stroke="rgba(168, 85, 247, 0.35)" stroke-width="1.8" />
+                        <circle cx="400" cy="400" r="264" fill="none" class="svg-ring-primary" stroke-width="1.2" />
+                        <circle cx="400" cy="400" r="245" fill="none" class="svg-ring-secondary" stroke-width="1.8" />
                     </g>
                     <g id="torxLayer" class="dim-in-lume"></g>
                     <g id="minuteTicksLayer" class="dim-in-lume"></g>
@@ -255,19 +255,19 @@
                     <g id="hourHand" transform="rotate(0 400 400)">
                         <polygon points="400,262 411,392 400,424 389,392" class="dim-in-lume" fill="url(#brushedSilver)" stroke="#0f172a" stroke-width="1.3" />
                         <polygon points="400,320 404.5,382 400,395 395.5,382" fill="#080a10" class="dim-in-lume" />
-                        <line x1="400" y1="274" x2="400" y2="314" class="lume-glow" stroke="#cffafe" stroke-width="4.4" stroke-linecap="round" />
+                        <line x1="400" y1="274" x2="400" y2="314" class="lume-glow svg-lume-stroke" stroke-width="4.4" stroke-linecap="round" />
                     </g>
                     <!-- Minuto -->
                     <g id="minuteHand" transform="rotate(0 400 400)">
                         <polygon points="400,188 408.5,392 400,432 391.5,392" class="dim-in-lume" fill="url(#brushedSilver)" stroke="#0f172a" stroke-width="1.2" />
                         <polygon points="400,274 403.5,382 400,398 396.5,382" fill="#080a10" class="dim-in-lume" />
-                        <line x1="400" y1="202" x2="400" y2="266" class="lume-glow" stroke="#cffafe" stroke-width="3.6" stroke-linecap="round" />
+                        <line x1="400" y1="202" x2="400" y2="266" class="lume-glow svg-lume-stroke" stroke-width="3.6" stroke-linecap="round" />
                     </g>
                     <!-- Segundero con punta luminosa cian/amatista -->
                     <g id="secondHand" transform="rotate(0 400 400)">
                         <line x1="400" y1="454" x2="400" y2="174" class="lume-violet" stroke="url(#secondGrad)" stroke-width="2" stroke-linecap="round" />
-                        <path d="M 400,432 A 8,8 0 1,0 400,448 A 5.5,5.5 0 1,1 400,432 Z" fill="#e6c687" filter="url(#softGlow)" />
-                        <circle cx="400" cy="208" r="2.8" class="lume-glow" fill="#e0f2fe" />
+                        <path d="M 400,432 A 8,8 0 1,0 400,448 A 5.5,5.5 0 1,1 400,432 Z" class="svg-tertiary-fill" filter="url(#softGlow)" />
+                        <circle cx="400" cy="208" r="2.8" class="lume-glow svg-ice-fill" />
                     </g>
                 </svg>
             </div>
@@ -277,7 +277,7 @@
                 <svg viewBox="0 0 800 800">
                     <circle cx="400" cy="400" r="105" fill="url(#coreEnergyGrad)" class="core-pulse" />
                     <circle cx="400" cy="400" r="14" fill="url(#dlcTitanium)" stroke="#06070b" stroke-width="2" class="dim-in-lume" />
-                    <circle cx="400" cy="400" r="7.5" fill="url(#amethystCore)" stroke="#00f2ff" stroke-width="1.5" filter="url(#softGlow)" />
+                    <circle cx="400" cy="400" r="7.5" fill="url(#amethystCore)" class="svg-accent-stroke" stroke-width="1.5" filter="url(#softGlow)" />
                     <circle cx="397.5" cy="397.5" r="2.1" fill="#ffffff" opacity="0.92" />
                 </svg>
             </div>
@@ -289,7 +289,7 @@
                         <path d="M 164,310 A 244,244 0 0,1 592,222 C 470,268 320,308 164,310 Z" fill="url(#arSapphire)" />
                         <rect id="sapphireSheen" x="0" y="0" width="120" height="820" fill="rgba(255,255,255,0.18)" opacity="0" />
                     </g>
-                    <circle cx="400" cy="400" r="256" fill="none" stroke="rgba(0, 242, 255, 0.14)" stroke-width="1.4" />
+                    <circle cx="400" cy="400" r="256" fill="none" class="svg-ring-sapphire" stroke-width="1.4" />
                 </svg>
             </div>
 
@@ -298,7 +298,10 @@
 
     <!-- Barra de controles inferior minimalista -->
     <nav class="control-bar" aria-label="Controles del reloj">
-        <time class="digital-readout" id="digitalClock" datetime="00:00:00" title="Hora actual">00:00:00</time>
+        <div class="digital-group">
+            <time class="digital-readout" id="digitalClock" datetime="00:00:00" title="Hora actual">00:00:00</time>
+            <span class="digital-date" id="digitalDate" title="Fecha local">--/--/----</span>
+        </div>
 
         <button type="button" class="ctrl-btn active-violet" id="btnReplay" title="Repetir animación de construcción 3D">
             <span><span aria-hidden="true">↻</span> Reconstruir</span>
@@ -339,6 +342,15 @@
             <span id="fsLabel">Pantalla completa</span>
         </button>
 
+        <button type="button" class="ctrl-btn" id="btnHourFormat" title="Alternar formato horario entre 24 y 12 horas" aria-pressed="false">
+            <span>Formato 12 h</span>
+        </button>
+
+        <button type="button" class="ctrl-btn" id="btnTheme" title="Cambiar paleta de color">
+            <span id="themeLabel">Tema: Cian</span>
+        </button>
+
+        <p class="settings-note" id="shortcutsNote">Atajos: R reconstruir · L lume · F pantalla completa · Espacio inclinación 3D</p>
         <p class="settings-note" id="reducedMotionNote" hidden>Movimiento reducido activo: engranajes, volante y fase lunar siguen pausados.</p>
     </div>
 

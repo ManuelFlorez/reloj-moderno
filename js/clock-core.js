@@ -120,6 +120,10 @@
         return value === '12' ? '12' : DEFAULT_HOUR_FORMAT;
     }
 
+    function nextHourFormat(value) {
+        return normalizeHourFormat(value) === '12' ? '24' : '12';
+    }
+
     function normalizeTheme(value) {
         return value === 'oro' ? 'oro' : DEFAULT_THEME;
     }
@@ -159,6 +163,7 @@
         formatIsoDateTime,
         formatLocalDate,
         normalizeHourFormat,
+        nextHourFormat,
         normalizeTheme,
         nextTheme,
         getConstellationPoints,

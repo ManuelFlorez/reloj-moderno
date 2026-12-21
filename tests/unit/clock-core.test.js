@@ -113,6 +113,9 @@ test('normaliza el formato horario y el tema guardados', () => {
   assert.equal(core.normalizeHourFormat('24'), '24');
   assert.equal(core.normalizeHourFormat('13'), '24');
   assert.equal(core.normalizeHourFormat(undefined), '24');
+  assert.equal(core.nextHourFormat('24'), '12');
+  assert.equal(core.nextHourFormat('12'), '24');
+  assert.equal(core.nextHourFormat(undefined), '12');
 
   assert.equal(core.normalizeTheme('oro'), 'oro');
   assert.equal(core.normalizeTheme('cian'), 'cian');

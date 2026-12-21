@@ -6,16 +6,18 @@ Una experiencia visual interactiva de reloj con una estética futurista, mecáni
 
 ## Características
 
-- Reloj analógico y digital sincronizados con la hora local del dispositivo.
+- Reloj analógico y digital sincronizados con la hora local del dispositivo, con fecha local visible y formato de 24 o 12 horas.
 - Esfera SVG compuesta por capas con profundidad 3D, engranajes, volante, índices, tornillos y fase lunar.
 - Inclinación interactiva con mouse y pantalla táctil, limitada al escenario del reloj.
-- Animación de ensamblaje del reloj, reproducible desde los controles.
+- Animación de ensamblaje del reloj, reproducible desde los controles o con el atajo `R`.
+- Atajos globales de teclado para reconstruir, Lume, pantalla completa e inclinación 3D.
+- Paletas de tema Cian/Violeta (por defecto) y Oro, aplicables en caliente sin recargar también en los canvas.
 - Modo Lume, partículas de éter y lluvia de asteroides con constelaciones zodiacales.
 - Panel de ajustes plegable y accesible para los controles secundarios.
 - Metadatos Open Graph y Twitter Card con imagen de vista previa social.
 - Segundero con movimiento fluido o por saltos.
 - Lluvia automática de asteroides cada minuto, desactivable desde ajustes.
-- Preferencias de los controles persistidas en `localStorage`.
+- Preferencias de los controles persistidas en `localStorage` (incluidos tema y formato horario).
 - Modo de pantalla completa.
 - Diseño adaptable a pantallas pequeñas.
 - Respeta la preferencia del sistema para reducir movimiento y expone el estado de los controles a tecnologías de asistencia.
@@ -34,7 +36,7 @@ Abre `index.html` directamente en un navegador. No se requiere instalación ni s
 
 ### Controles
 
-La barra inferior muestra el reloj digital y las acciones principales. El resto de controles están en el panel **Ajustes** (botón ⚙), que se cierra con `Escape` o pulsando fuera.
+La barra inferior muestra la hora digital, la fecha local y las acciones principales. El resto de controles están en el panel **Ajustes** (botón ⚙), que se cierra con `Escape` o pulsando fuera.
 
 | Control | Función |
 | --- | --- |
@@ -47,8 +49,21 @@ La barra inferior muestra el reloj digital y las acciones principales. El resto 
 | Lume | Alterna el modo luminoso de la esfera. |
 | Lluvia automática | Activa o desactiva la lluvia de asteroides al inicio de cada minuto (deshabilitada con movimiento reducido). |
 | Pantalla completa | Activa o sale del modo de pantalla completa. |
+| Formato 12 h | Alterna la hora digital entre formato de 24 h (por defecto) y 12 h con a. m./p. m. El atributo `datetime` sigue en ISO de 24 h. |
+| Tema | Alterna la paleta entre Cian/Violeta (por defecto) y Oro. |
 
-Las preferencias de estos controles se guardan en `localStorage` cuando el navegador lo permite. Si el sistema tiene activado reducir movimiento, los controles manuales de inclinación 3D, partículas de éter y segundero fluido pueden activarse igualmente; al desactivar la preferencia del sistema se recuperan las preferencias guardadas. Si no hay ninguna guardada, los toggles parten desactivados en movimiento reducido y activados en modo normal.
+### Atajos de teclado
+
+Los atajos globales se ignoran si el panel de ajustes está abierto, si el foco está en un botón, enlace o campo interactivo, o si se pulsa con `Ctrl`, `Alt` o `Meta` (también se ignoran las repeticiones automáticas).
+
+| Atajo | Acción |
+| --- | --- |
+| `R` | Repite el ensamblaje 3D del reloj. |
+| `L` | Activa o desactiva el modo Lume. |
+| `F` | Entra o sale de pantalla completa. |
+| `Espacio` | Activa o pausa la inclinación 3D. |
+
+Las preferencias de estos controles (incluidos tema y formato horario) se guardan en `localStorage` cuando el navegador lo permite. Si el sistema tiene activado reducir movimiento, los controles manuales de inclinación 3D, partículas de éter y segundero fluido pueden activarse igualmente; al desactivar la preferencia del sistema se recuperan las preferencias guardadas. Si no hay ninguna guardada, los toggles parten desactivados en movimiento reducido y activados en modo normal.
 
 ## Desarrollo y pruebas
 
@@ -57,7 +72,7 @@ Las herramientas de desarrollo (ESLint, html-validate y Playwright) solo se nece
 - `index.html`: estructura y marcado.
 - `styles.css`: estilos y fuente Inter incrustada.
 - `js/clock-core.js`: datos y funciones puras expuestas en `window.ClockCore`.
-- `js/bootstrap.js`: aplicación temprana de preferencias visuales antes del primer pintado.
+- `js/bootstrap.js`: aplicación temprana del tema y las preferencias visuales antes del primer pintado para evitar parpadeos.
 - `js/app.js`: DOM, canvas, estado y eventos de la interfaz.
 
 Requisitos: Node.js 20 o superior y npm.
