@@ -620,6 +620,137 @@ test('las preferencias de los controles se guardan en localStorage', async ({ pa
   await expect(page.locator('#btnAutoAsteroids')).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('restablecer preferencias pide confirmación, se cancela y vuelve a los valores por defecto', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('reloj-preferencias-v1', JSON.stringify({
+      is3DActive: false,
+      etherActive: false,
+      sweepMode: false,
+      lumeActive: true,
+      autoAsteroids: false,
+      theme: 'oro',
+      hourFormat: '12',
+    }));
+  });
+  const errors = await openClock(page);
+  const reset = page.locator('#btnResetPreferences');
+  const status = page.locator('#preferencesStatus');
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'oro');
+  await page.locator('#btnSettings').click();
+  await expect(reset).toContainText('Restablecer preferencias');
+  await expect(status).toBeEmpty();
+
+  // Primer clic: solo pide confirmación y no cambia nada.
+  await reset.click();
+  await expect(reset).toContainText('Confirmar restablecimiento');
+  await expect(status).toContainText('Pulsa de nuevo para confirmar');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'oro');
+
+  // Perder el foco cancela la confirmación.
+  await page.locator('#btnLume').focus();
+  await expect(reset).toContainText('Restablecer preferencias');
+  await expect(status).toBeEmpty();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'oro');
+
+  // Cerrar el panel también la cancela.
+  await reset.click();
+  await expect(reset).toContainText('Confirmar restablecimiento');
+  await page.keyboard.press('Escape');
+  await page.locator('#btnSettings').click();
+  await expect(reset).toContainText('Restablecer preferencias');
+
+  // Segundo clic: restablece todo sin recargar.
+  await reset.click();
+  await reset.click();
+  await expect(status).toHaveText('Preferencias restablecidas.');
+  await expect(reset).toContainText('Restablecer preferencias');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'cian');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#030408');
+  await expect(page.locator('#digitalClock')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
+  await expect(page.locator('#btnTheme')).toContainText('Tema: Cian');
+  await expect(page.locator('#btnHourFormat')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#btnToggle3D')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#btnToggleEther')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#btnSweep')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#btnAutoAsteroids')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#btnLume')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('body')).not.toHaveClass(/lume-active/);
+  expect(await page.evaluate(() => localStorage.getItem('reloj-preferencias-v1'))).toBeNull();
+
+  // Tras recargar siguen los valores por defecto y un cambio posterior vuelve a persistir.
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'cian');
+  await page.locator('#btnSettings').click();
+  await page.locator('#btnLume').click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('reloj-preferencias-v1')).lumeActive)).toBe(true);
+
+  expect(errors).toEqual([]);
+});
+
+test('los cambios de preferencias hechos en otra pestaña se reflejan sin recargar', async ({ context, page }) => {
+  const errors = await openClock(page);
+  const other = await context.newPage();
+  await openClock(other);
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'cian');
+
+  // La otra pestaña cambia tema, formato horario y lume desde sus ajustes.
+  await other.locator('#btnSettings').click();
+  await other.locator('#btnTheme').click();
+  await other.locator('#btnHourFormat').click();
+  await other.locator('#btnLume').click();
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'oro');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#060403');
+  await expect(page.locator('#digitalClock')).toHaveText(/^\d{2}:\d{2}:\d{2} (a\. m\.|p\. m\.)$/);
+  await expect(page.locator('body')).toHaveClass(/lume-active/);
+  await page.locator('#btnSettings').click();
+  await expect(page.locator('#btnTheme')).toContainText('Tema: Oro');
+  await expect(page.locator('#btnHourFormat')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#btnLume')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#btnCloseSettings').click();
+
+  // Restablecer en la otra pestaña devuelve esta a los valores por defecto.
+  await other.locator('#btnResetPreferences').click();
+  await other.locator('#btnResetPreferences').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'cian');
+  await expect(page.locator('#digitalClock')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
+  await expect(page.locator('body')).not.toHaveClass(/lume-active/);
+
+  // Un valor corrupto escrito en otra pestaña se ignora sin romper la página.
+  await other.evaluate(() => localStorage.setItem('reloj-preferencias-v1', '{no es json'));
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'cian');
+  await expect(page.locator('#watchRoot')).toBeAttached();
+
+  expect(errors).toEqual([]);
+});
+
+test('bootstrap.js y app.js comparten el módulo de preferencias y la misma normalización', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('reloj-preferencias-v1', JSON.stringify({ theme: 'inexistente', hourFormat: 'xx', lumeActive: 'si' }));
+  });
+  const errors = await openClock(page);
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'cian');
+  await expect(page.locator('#digitalClock')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
+  expect(await page.evaluate(() => typeof window.ClockPreferences.readPreferences)).toBe('function');
+
+  const htmlSource = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  expect(htmlSource.indexOf('js/preferences.js')).toBeGreaterThan(htmlSource.indexOf('js/clock-core.js'));
+  expect(htmlSource.indexOf('js/preferences.js')).toBeLessThan(htmlSource.indexOf('js/bootstrap.js'));
+  const bootstrapSource = readFileSync(new URL('../js/bootstrap.js', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  for (const source of [bootstrapSource, appSource]) {
+    expect(source).not.toContain("'reloj-preferencias-v1'");
+    expect(source).not.toContain('JSON.parse');
+  }
+
+  expect(errors).toEqual([]);
+});
+
 test('las partículas de éter y la lluvia de asteroides dibujan píxeles en sus canvas', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('reloj-preferencias-v1', JSON.stringify({ autoAsteroids: false }));

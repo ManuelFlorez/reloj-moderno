@@ -2,7 +2,6 @@
     const Core = window.ClockCore;
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const PREFERENCES_KEY = 'reloj-preferencias-v1';
     const MAX_CANVAS_DPR = 2;
     const ETHER_MOTE_DIVISOR = 40000;
     const ETHER_MOTE_MIN = 12;
@@ -16,25 +15,14 @@
     const TILT_RESET_DURATION_MS = 600;
     document.documentElement.classList.toggle('reduced-motion', prefersReducedMotion.matches);
 
-    // Preferencias persistidas; si localStorage no está disponible se usan los valores por defecto
-    function readStoredPreferences() {
-        try {
-            const raw = window.localStorage.getItem(PREFERENCES_KEY);
-            const parsed = raw ? JSON.parse(raw) : {};
-            return parsed && typeof parsed === 'object' ? parsed : {};
-        } catch {
-            return {};
-        }
-    }
+    // Preferencias persistidas (js/preferences.js); si localStorage no está disponible
+    // se usan los valores por defecto.
+    const Preferences = window.ClockPreferences;
+    const storedPreferences = Preferences.readPreferences();
+    const initialToggles = Preferences.resolveToggles(storedPreferences, prefersReducedMotion.matches);
 
-    const storedPreferences = readStoredPreferences();
-
-    function getStoredBool(key, fallback) {
-        return typeof storedPreferences[key] === 'boolean' ? storedPreferences[key] : fallback;
-    }
-
-    let hourFormat = Core.normalizeHourFormat(storedPreferences.hourFormat);
-    let theme = Core.normalizeTheme(storedPreferences.theme);
+    let hourFormat = storedPreferences.hourFormat;
+    let theme = storedPreferences.theme;
 
     function updateThemeMeta(value) {
         const meta = document.querySelector('meta[name="theme-color"]');
@@ -65,19 +53,15 @@
     let themePalette = readThemePalette();
 
     function savePreferences() {
-        try {
-            window.localStorage.setItem(PREFERENCES_KEY, JSON.stringify({
-                is3DActive,
-                etherActive,
-                sweepMode,
-                lumeActive,
-                autoAsteroids,
-                hourFormat,
-                theme
-            }));
-        } catch {
-            // Almacenamiento no disponible (modo privado, políticas del navegador)
-        }
+        Preferences.writePreferences({
+            is3DActive,
+            etherActive,
+            sweepMode,
+            lumeActive,
+            autoAsteroids,
+            hourFormat,
+            theme
+        });
     }
 
     function createSvgEl(tag, attrs = {}) {
@@ -284,8 +268,8 @@
     let asteroids = [];
     let debris = [];
     let etherMotes = [];
-    let etherActive = getStoredBool('etherActive', !prefersReducedMotion.matches);
-    let autoAsteroids = getStoredBool('autoAsteroids', !prefersReducedMotion.matches);
+    let etherActive = initialToggles.etherActive;
+    let autoAsteroids = initialToggles.autoAsteroids;
     let lastTriggeredMinuteKey = '';
     let showerHideTimer = null;
     let asteroidSpawnTimers = [];
@@ -643,7 +627,7 @@
 
     // 9. Parallax 3D interactivo con mouse / touch (pointer events + rAF)
     const stage = document.getElementById('stage');
-    let is3DActive = getStoredBool('is3DActive', !prefersReducedMotion.matches);
+    let is3DActive = initialToggles.is3DActive;
     let tiltRafId = null;
     let pendingTilt = null;
 
@@ -716,7 +700,7 @@
     window.addEventListener('blur', () => resetTilt(true));
 
     // 10. Bucle principal del reloj
-    let sweepMode = getStoredBool('sweepMode', !prefersReducedMotion.matches);
+    let sweepMode = initialToggles.sweepMode;
     const hourEl = document.getElementById('hourHand');
     const minuteEl = document.getElementById('minuteHand');
     const secondEl = document.getElementById('secondHand');
@@ -884,13 +868,15 @@
     const btnFullscreen = document.getElementById('btnFullscreen');
     const btnHourFormat = document.getElementById('btnHourFormat');
     const btnTheme = document.getElementById('btnTheme');
+    const btnResetPreferences = document.getElementById('btnResetPreferences');
+    const preferencesStatus = document.getElementById('preferencesStatus');
     const themeLabel = document.getElementById('themeLabel');
     const btnSettings = document.getElementById('btnSettings');
     const btnCloseSettings = document.getElementById('btnCloseSettings');
     const settingsPanel = document.getElementById('settingsPanel');
     const reducedMotionNote = document.getElementById('reducedMotionNote');
     const fsLabel = document.getElementById('fsLabel');
-    let lumeActive = getStoredBool('lumeActive', false);
+    let lumeActive = initialToggles.lumeActive;
     let settingsOpen = false;
 
     function syncControls() {
@@ -1024,6 +1010,83 @@
         savePreferences();
     }
 
+    // Aplica un conjunto de preferencias ya normalizado sin escribir en localStorage
+    // (se usa al restablecer y al sincronizar cambios hechos en otra pestaña).
+    function applyPreferences(preferences) {
+        const reduced = prefersReducedMotion.matches;
+        const toggles = Preferences.resolveToggles(preferences, reduced);
+        is3DActive = toggles.is3DActive;
+        etherActive = toggles.etherActive;
+        sweepMode = toggles.sweepMode;
+        lumeActive = toggles.lumeActive;
+        autoAsteroids = toggles.autoAsteroids;
+
+        if (hourFormat !== preferences.hourFormat) {
+            hourFormat = preferences.hourFormat;
+            lastDigitalText = '';
+            lastDigitalDateTime = '';
+            renderDigitalClock(new Date());
+        }
+        if (theme !== preferences.theme) applyTheme(preferences.theme);
+
+        if (!is3DActive) resetTilt(true);
+        if (reduced) stopAsteroidShower();
+        if (etherActive && etherMotes.length === 0) initEtherMotes();
+        syncControls();
+        restartClockUpdates();
+    }
+
+    // Restablecer exige confirmar con un segundo clic; se cancela al perder el foco,
+    // cerrar el panel o pasados unos segundos.
+    const RESET_CONFIRM_TIMEOUT_MS = 6000;
+    const RESET_LABEL = 'Restablecer preferencias';
+    const RESET_CONFIRM_LABEL = 'Confirmar restablecimiento';
+    const resetLabelEl = btnResetPreferences.querySelector('span');
+    let resetPending = false;
+    let resetPendingTimer = null;
+
+    function setResetPending(pending, message = '') {
+        resetPending = pending;
+        if (resetPendingTimer !== null) {
+            clearTimeout(resetPendingTimer);
+            resetPendingTimer = null;
+        }
+        resetLabelEl.textContent = pending ? RESET_CONFIRM_LABEL : RESET_LABEL;
+        btnResetPreferences.classList.toggle('active-violet', pending);
+        preferencesStatus.textContent = pending
+            ? 'Pulsa de nuevo para confirmar. Se restaurarán tema, formato horario y efectos.'
+            : message;
+        if (pending) {
+            resetPendingTimer = setTimeout(() => setResetPending(false), RESET_CONFIRM_TIMEOUT_MS);
+        }
+    }
+
+    function resetPreferences() {
+        const defaults = Preferences.parsePreferences(null);
+        Preferences.clearPreferences();
+        applyPreferences(defaults);
+        setResetPending(false, 'Preferencias restablecidas.');
+    }
+
+    btnResetPreferences.addEventListener('click', () => {
+        if (!resetPending) {
+            setResetPending(true);
+            return;
+        }
+        resetPreferences();
+    });
+    btnResetPreferences.addEventListener('blur', () => {
+        if (resetPending) setResetPending(false);
+    });
+    settingsPanel.addEventListener('close', () => setResetPending(false));
+
+    // Sincroniza cambios hechos en otras pestañas sin recargar. key === null indica
+    // que se vació todo el almacenamiento.
+    window.addEventListener('storage', event => {
+        if (event.key !== null && event.key !== Preferences.STORAGE_KEY) return;
+        applyPreferences(Preferences.readPreferences());
+    });
+
     const fullscreenSupported = Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen);
     if (!fullscreenSupported) {
         btnFullscreen.disabled = true;
@@ -1153,14 +1216,11 @@
 
         // Se respetan las preferencias guardadas; si no existen, los toggles
         // parten desactivados en movimiento reducido y activados en modo normal.
-        const freshPreferences = readStoredPreferences();
-        const preferred = (key, fallback) => (
-            typeof freshPreferences[key] === 'boolean' ? freshPreferences[key] : fallback
-        );
-        is3DActive = preferred('is3DActive', !reduced);
-        etherActive = preferred('etherActive', !reduced);
-        sweepMode = preferred('sweepMode', !reduced);
-        autoAsteroids = preferred('autoAsteroids', !reduced);
+        const toggles = Preferences.resolveToggles(Preferences.readPreferences(), reduced);
+        is3DActive = toggles.is3DActive;
+        etherActive = toggles.etherActive;
+        sweepMode = toggles.sweepMode;
+        autoAsteroids = toggles.autoAsteroids;
 
         if (reduced) {
             stopAsteroidShower();
