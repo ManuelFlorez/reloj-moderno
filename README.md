@@ -14,15 +14,16 @@ Una experiencia visual interactiva de reloj con una estética futurista, mecáni
 - Diseño adaptable a pantallas pequeñas.
 - Respeta la preferencia del sistema para reducir movimiento y expone el estado de los controles a tecnologías de asistencia.
 - Reduce trabajo de animación cuando la pestaña está oculta y baja la frecuencia de actualización en modo de movimiento reducido.
+- Canvas adaptados a pantallas de alta densidad (HiDPI), sin dependencias externas de JavaScript.
 
 ## Requisitos
 
 - Un navegador moderno con soporte para SVG, Canvas, CSS 3D y JavaScript.
-- Conexión a Internet para cargar Tailwind CSS y la fuente Inter desde sus respectivos CDN. Sin conexión, la página puede seguir funcionando, pero esos recursos externos podrían no estar disponibles.
+- Funciona sin conexión. La fuente Inter se carga desde Google Fonts cuando hay Internet; sin conexión se usa la fuente del sistema como alternativa.
 
 ## Uso
 
-Abre `reloj_h_brido_moderno_m_stico_3d_1.html` directamente en un navegador. No se requiere instalación ni servidor local.
+Abre `index.html` directamente en un navegador. No se requiere instalación ni servidor local.
 
 ### Controles
 
@@ -40,7 +41,7 @@ La lluvia de asteroides también se activa automáticamente al inicio de cada mi
 
 ## Tecnologías
 
-- HTML, CSS y JavaScript sin proceso de compilación.
+- HTML, CSS y JavaScript sin proceso de compilación ni dependencias externas de JavaScript.
 - SVG para la esfera y sus componentes.
 - Canvas 2D para los efectos de partículas y constelaciones.
-- Tailwind CSS y fuente Inter cargados desde CDN.
+- Fuente Inter cargada desde Google Fonts (con fallback del sistema).
