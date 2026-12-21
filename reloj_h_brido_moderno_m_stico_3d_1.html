@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reloj Híbrido Moderno Místico 3D</title>
+    <!-- Tailwind CSS para utilidades responsivas -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente moderna sans-serif -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --accent-cyan: #00f2ff;
+            --accent-violet: #a855f7;
+            --accent-gold: #e6c687;
+            --bg-obsidian: #030408;
+            --tilt-x: 0deg;
+            --tilt-y: 0deg;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-obsidian);
+            color: #e2e8f0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Fondo obsidiana de espacio profundo con nebulosa sutil */
+        .space-bg {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background:
+                radial-gradient(circle at 50% 46%, rgba(16, 22, 42, 0.92) 0%, rgba(7, 9, 18, 0.97) 52%, #020306 100%),
+                radial-gradient(circle at 18% 22%, rgba(0, 242, 255, 0.08) 0%, transparent 45%),
+                radial-gradient(circle at 82% 76%, rgba(168, 85, 247, 0.1) 0%, transparent 48%);
+        }
+
+        body.lume-active .space-bg {
+            background: radial-gradient(circle at 50% 46%, rgba(4, 7, 16, 0.98) 0%, #010103 72%, #000000 100%);
+        }
+
+        /* Lienzo de lluvia de asteroides estrictamente detrás del reloj 3D */
+        #asteroidCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Lienzo de partículas de Éter (polvo estelar flotante) */
+        #etherCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+            transition: opacity 0.45s ease;
+        }
+
+        /* Viñeteado sutil */
+        .vignette {
+            position: fixed;
+            inset: 0;
+            z-index: 3;
+            background: radial-gradient(circle at 50% 46%, transparent 32%, rgba(1, 2, 6, 0.62) 75%, rgba(0, 0, 2, 0.96) 100%);
+            pointer-events: none;
+        }
+
+        /* Overlay de Constelación Zodiacal (Esquina superior derecha, solo visible durante lluvia de asteroides) */
+        .zodiac-overlay {
+            position: fixed;
+            top: 28px;
+            right: 32px;
+            z-index: 15;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            opacity: 0;
+            transform: translateY(-8px) scale(0.95);
+            transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+            filter: drop-shadow(0 0 18px rgba(0, 242, 255, 0.25));
+        }
+
+        .zodiac-overlay.visible {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+
+        .zodiac-name {
+            margin-top: 4px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.32em;
+            text-transform: uppercase;
+            color: rgba(230, 242, 255, 0.92);
+            text-shadow: 0 0 12px rgba(0, 242, 255, 0.65), 0 0 24px rgba(168, 85, 247, 0.45);
+        }
+
+        /* Escenario principal con perspectiva 3D */
+        .perspective-stage {
+            position: relative;
+            z-index: 10;
+            width: min(86vw, 72vh, 620px);
+            height: min(86vw, 72vh, 620px);
+            perspective: 1200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Contenedor raíz 3D que recibe inclinación por mouse o touch */
+        .watch-3d-root {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+        }
+
+        .watch-3d-root.resetting-tilt {
+            transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Capas físicas apiladas en el eje Z */
+        .watch-layer {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            pointer-events: none;
+            transition:
+                transform 0.85s cubic-bezier(0.2, 0.94, 0.24, 1),
+                opacity 0.6s ease;
+            will-change: transform, opacity;
+        }
+
+        .watch-layer svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            overflow: visible;
+        }
+
+        /* Profundidades reales en estado ensamblado */
+        .layer-backplate { transform: translateZ(-32px); opacity: 1; }
+        .layer-gears     { transform: translateZ(-8px);  opacity: 1; }
+        .layer-bridges   { transform: translateZ(12px);  opacity: 1; }
+        .layer-bezel     { transform: translateZ(26px);  opacity: 1; }
+        .layer-hands     { transform: translateZ(44px);  opacity: 1; }
+        .layer-core      { transform: translateZ(56px);  opacity: 1; }
+        .layer-sapphire  { transform: translateZ(70px);  opacity: 1; }
+
+        /* Estado explosionado inicial para animación de auto-ensamblaje (~2.2s) */
+        .watch-3d-root.exploded .layer-backplate { transform: translateZ(-260px) scale(0.82) rotateZ(-20deg); opacity: 0; }
+        .watch-3d-root.exploded .layer-gears     { transform: translateZ(140px) scale(0.75) rotateZ(60deg); opacity: 0; }
+        .watch-3d-root.exploded .layer-bridges   { transform: translateZ(230px) scale(1.14) rotateZ(-16deg); opacity: 0; }
+        .watch-3d-root.exploded .layer-bezel     { transform: translateZ(320px) scale(1.22) rotateZ(22deg); opacity: 0; }
+        .watch-3d-root.exploded .layer-hands     { transform: translateZ(410px) scale(0.68) rotateZ(-80deg); opacity: 0; }
+        .watch-3d-root.exploded .layer-core      { transform: translateZ(470px) scale(0.25); opacity: 0; }
+        .watch-3d-root.exploded .layer-sapphire  { transform: translateZ(540px) scale(1.2); opacity: 0; }
+
+        /* Pulsación del anillo de energía central cian-amatista */
+        @keyframes corePulse {
+            0%, 100% { transform: scale(0.95); opacity: 0.45; }
+            50%      { transform: scale(1.08); opacity: 0.9; }
+        }
+        .core-pulse {
+            transform-origin: 400px 400px;
+            animation: corePulse 3.6s ease-in-out infinite;
+        }
+
+        /* Destello de barrido sobre el cristal de zafiro */
+        @keyframes glassSheen {
+            0%   { transform: translateX(-120%) rotate(24deg); opacity: 0; }
+            30%  { opacity: 0.42; }
+            100% { transform: translateX(140%) rotate(24deg); opacity: 0; }
+        }
+        .sapphire-sheen-anim {
+            animation: glassSheen 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Modo Lume (resalta Super-LumiNova, atenúa metales) */
+        .dim-in-lume { transition: opacity 0.5s ease; }
+        body.lume-active .dim-in-lume { opacity: 0.18; }
+        body.lume-active .strong-dim { opacity: 0.08; }
+
+        .lume-glow { transition: fill 0.4s ease, filter 0.4s ease; }
+        body.lume-active .lume-glow {
+            fill: #8cf8ff !important;
+            filter: drop-shadow(0 0 8px rgba(0, 242, 255, 0.98)) drop-shadow(0 0 20px rgba(0, 242, 255, 0.68));
+        }
+        body.lume-active .lume-violet {
+            filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.98)) drop-shadow(0 0 22px rgba(168, 85, 247, 0.7));
+        }
+
+        /* Barra inferior minimalista glassmorphism */
+        .control-bar {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 30;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 9999px;
+            background: rgba(10, 13, 22, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(14px);
+            max-width: 96vw;
+        }
+
+        .ctrl-btn {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.72rem;
+            font-weight: 500;
+            letter-spacing: 0.03em;
+            color: #cbd5e1;
+            padding: 6px 12px;
+            border-radius: 9999px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(24, 30, 44, 0.68);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+
+        .ctrl-btn:hover {
+            color: #f8fafc;
+            border-color: rgba(0, 242, 255, 0.65);
+            background: rgba(34, 44, 62, 0.9);
+        }
+
+        .ctrl-btn:active { transform: scale(0.95); }
+
+        .ctrl-btn.active-cyan {
+            color: #021317;
+            background: linear-gradient(135deg, #00f2ff 0%, #67e8f9 100%);
+            border-color: #67e8f9;
+            font-weight: 600;
+            box-shadow: 0 0 14px rgba(0, 242, 255, 0.35);
+        }
+
+        .ctrl-btn.active-violet {
+            color: #faf5ff;
+            background: linear-gradient(135deg, #7e22ce 0%, #a855f7 100%);
+            border-color: #c084fc;
+            font-weight: 600;
+            box-shadow: 0 0 14px rgba(168, 85, 247, 0.38);
+        }
+
+        .digital-readout {
+            font-variant-numeric: tabular-nums;
+            font-size: 0.78rem;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            color: #f1f5f9;
+            padding: 4px 10px;
+            border-right: 1px solid rgba(148, 163, 184, 0.22);
+            min-width: 82px;
+            text-align: center;
+        }
+
+        @media (max-width: 640px) {
+            .zodiac-overlay {
+                top: 14px;
+                right: 14px;
+                transform: translateY(-6px) scale(0.82);
+            }
+            .zodiac-overlay.visible {
+                transform: translateY(0) scale(0.82);
+            }
+            .control-bar {
+                bottom: 12px;
+                padding: 8px 10px;
+                border-radius: 18px;
+                gap: 6px;
+            }
+            .digital-readout {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+                padding: 2px 6px 5px;
+            }
+            .ctrl-btn {
+                font-size: 0.66rem;
+                padding: 5px 9px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="space-bg"></div>
+    <!-- Lluvia de asteroides detrás del reloj -->
+    <canvas id="asteroidCanvas"></canvas>
+    <!-- Partículas flotantes de Éter -->
+    <canvas id="etherCanvas"></canvas>
+    <div class="vignette"></div>
+
+    <!-- Overlay de Constelación Zodiacal (Esquina superior derecha, visible solo durante lluvia de asteroides) -->
+    <aside class="zodiac-overlay" id="zodiacOverlay" aria-live="polite">
+        <canvas id="constellationCanvas" width="190" height="150"></canvas>
+        <div class="zodiac-name" id="zodiacName">ARIES</div>
+    </aside>
+
+    <!-- Escenario principal 3D -->
+    <main class="perspective-stage" id="stage">
+        <div class="watch-3d-root exploded" id="watchRoot">
+
+            <!-- Definiciones SVG compartidas -->
+            <svg width="0" height="0" style="position:absolute">
+                <defs>
+                    <pattern id="forgedCarbon" width="16" height="16" patternUnits="userSpaceOnUse">
+                        <rect width="16" height="16" fill="#080a0f" />
+                        <path d="M 0,0 L 8,0 L 8,8 L 0,8 Z" fill="#141822" />
+                        <path d="M 8,8 L 16,8 L 16,16 L 8,16 Z" fill="#141822" />
+                        <path d="M 0,0 L 8,8 M 8,0 L 16,8" stroke="rgba(255,255,255,0.04)" stroke-width="0.9" />
+                        <path d="M 8,8 L 16,16 M 0,8 L 8,16" stroke="rgba(0,0,0,0.52)" stroke-width="0.9" />
+                    </pattern>
+
+                    <radialGradient id="dlcTitanium" cx="32%" cy="26%" r="74%">
+                        <stop offset="0%" stop-color="#3c4657" />
+                        <stop offset="38%" stop-color="#1e242e" />
+                        <stop offset="76%" stop-color="#0f1218" />
+                        <stop offset="100%" stop-color="#06070b" />
+                    </radialGradient>
+
+                    <linearGradient id="brushedSilver" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#f8fafc" />
+                        <stop offset="38%" stop-color="#94a3b8" />
+                        <stop offset="74%" stop-color="#475569" />
+                        <stop offset="100%" stop-color="#1e293b" />
+                    </linearGradient>
+
+                    <linearGradient id="graphiteBridge" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#475569" />
+                        <stop offset="48%" stop-color="#222936" />
+                        <stop offset="100%" stop-color="#0d1118" />
+                    </linearGradient>
+
+                    <linearGradient id="gearTitanium" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#cbd5e1" />
+                        <stop offset="48%" stop-color="#64748b" />
+                        <stop offset="100%" stop-color="#1e293b" />
+                    </linearGradient>
+
+                    <linearGradient id="gearGoldPale" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#f6e09e" />
+                        <stop offset="50%" stop-color="#b89552" />
+                        <stop offset="100%" stop-color="#4d3b19" />
+                    </linearGradient>
+
+                    <radialGradient id="coreEnergyGrad" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="rgba(0, 242, 255, 0.56)" />
+                        <stop offset="40%" stop-color="rgba(168, 85, 247, 0.34)" />
+                        <stop offset="74%" stop-color="rgba(0, 242, 255, 0.08)" />
+                        <stop offset="100%" stop-color="rgba(0, 0, 0, 0)" />
+                    </radialGradient>
+
+                    <radialGradient id="amethystCore" cx="35%" cy="30%" r="70%">
+                        <stop offset="0%" stop-color="#f5d0fe" />
+                        <stop offset="42%" stop-color="#a855f7" />
+                        <stop offset="100%" stop-color="#3b0764" />
+                    </radialGradient>
+
+                    <linearGradient id="secondGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#00f2ff" />
+                        <stop offset="50%" stop-color="#c084fc" />
+                        <stop offset="100%" stop-color="#7e22ce" />
+                    </linearGradient>
+
+                    <linearGradient id="arSapphire" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="rgba(165, 243, 252, 0.16)" />
+                        <stop offset="28%" stop-color="rgba(168, 85, 247, 0.05)" />
+                        <stop offset="60%" stop-color="rgba(255, 255, 255, 0)" />
+                        <stop offset="100%" stop-color="rgba(255, 255, 255, 0)" />
+                    </linearGradient>
+
+                    <filter id="shadowDeep" x="-20%" y="-20%" width="140%" height="140%">
+                        <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#000000" flood-opacity="0.92" />
+                    </filter>
+                    <filter id="shadowLayer" x="-25%" y="-25%" width="150%" height="150%">
+                        <feDropShadow dx="4" dy="8" stdDeviation="6" flood-color="#000000" flood-opacity="0.82" />
+                    </filter>
+                    <filter id="shadowHands" x="-30%" y="-30%" width="160%" height="160%">
+                        <feDropShadow dx="6" dy="12" stdDeviation="7" flood-color="#000000" flood-opacity="0.88" />
+                    </filter>
+                    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+                        <feGaussianBlur stdDeviation="3.5" result="blur" />
+                        <feMerge>
+                            <feMergeNode in="blur" />
+                            <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                    </filter>
+
+                    <clipPath id="dialClip">
+                        <circle cx="400" cy="400" r="242" />
+                    </clipPath>
+                    <clipPath id="moonApertureClip">
+                        <circle cx="400" cy="526" r="46" />
+                    </clipPath>
+                    <clipPath id="glassClip">
+                        <circle cx="400" cy="400" r="256" />
+                    </clipPath>
+                </defs>
+            </svg>
+
+            <!-- CAPA 1: Placa base de fibra de carbono forjada + campo estelar obsidiana + corona -->
+            <div class="watch-layer layer-backplate" data-layer="backplate">
+                <svg viewBox="0 0 800 800" class="strong-dim" filter="url(#shadowDeep)">
+                    <rect x="720" y="378" width="30" height="44" rx="5" fill="url(#dlcTitanium)" stroke="#07090d" stroke-width="2" />
+                    <line x1="734" y1="382" x2="734" y2="418" stroke="#00f2ff" stroke-width="2" opacity="0.85" />
+                    <rect x="676" y="218" width="24" height="32" rx="4" transform="rotate(-32 688 234)" fill="url(#dlcTitanium)" stroke="#07090d" stroke-width="1.8" />
+                    <rect x="676" y="550" width="24" height="32" rx="4" transform="rotate(32 688 566)" fill="url(#dlcTitanium)" stroke="#07090d" stroke-width="1.8" />
+                    <circle cx="400" cy="400" r="336" fill="url(#dlcTitanium)" stroke="#06070b" stroke-width="4" />
+                    <circle cx="400" cy="400" r="246" fill="url(#forgedCarbon)" stroke="#1e293b" stroke-width="2" />
+                    <!-- Micro-estrellas en la placa obsidiana -->
+                    <g id="starfieldLayer" clip-path="url(#dialClip)"></g>
+                </svg>
+            </div>
+
+            <!-- CAPA 2: Tren de engranajes y disco de fase lunar -->
+            <div class="watch-layer layer-gears" data-layer="gears">
+                <svg viewBox="0 0 800 800" class="strong-dim" filter="url(#shadowLayer)">
+                    <g id="gearsLayer" clip-path="url(#dialClip)"></g>
+                    <!-- Subesfera moderna de fase lunar -->
+                    <g id="moonAperture" class="dim-in-lume">
+                        <circle cx="400" cy="526" r="48" fill="#060918" stroke="url(#brushedSilver)" stroke-width="2" />
+                        <circle cx="400" cy="526" r="46" fill="none" stroke="#00f2ff" stroke-width="0.9" opacity="0.5" />
+                        <g clip-path="url(#moonApertureClip)">
+                            <g id="moonDiscRotor" transform="rotate(0 400 526)">
+                                <circle cx="400" cy="526" r="46" fill="#070b22" />
+                                <circle cx="380" cy="502" r="1.3" fill="#e6c687" />
+                                <circle cx="422" cy="508" r="1.2" fill="#00f2ff" />
+                                <circle cx="376" cy="536" r="1" fill="#e2e8f0" />
+                                <circle cx="424" cy="544" r="1.2" fill="#e6c687" />
+                                <path d="M 400,488 A 14,14 0 1,0 400,516 A 10,10 0 1,1 400,488 Z"
+                                      fill="#e6c687" filter="url(#softGlow)" />
+                                <path d="M 400,536 A 14,14 0 1,0 400,564 A 10,10 0 1,1 400,536 Z"
+                                      fill="#00f2ff" opacity="0.92" />
+                            </g>
+                        </g>
+                    </g>
+                </svg>
+            </div>
+
+            <!-- CAPA 3: Puentes esqueletizados de grafito y titanio cepillado + volante regulador -->
+            <div class="watch-layer layer-bridges" data-layer="bridges">
+                <svg viewBox="0 0 800 800" filter="url(#shadowLayer)">
+                    <g class="dim-in-lume">
+                        <path d="M 162,388 L 296,388 Q 316,388 324,400 Q 316,412 296,412 L 162,412 Z"
+                              fill="url(#graphiteBridge)" stroke="#475569" stroke-width="1.2" />
+                        <path d="M 638,388 L 504,388 Q 484,388 476,400 Q 484,412 504,412 L 638,412 Z"
+                              fill="url(#graphiteBridge)" stroke="#475569" stroke-width="1.2" />
+                        <path d="M 334,274 L 466,274 L 454,288 L 346,288 Z"
+                              fill="url(#brushedSilver)" stroke="#0f172a" stroke-width="1.1" opacity="0.92" />
+                        <circle cx="198" cy="400" r="4.5" fill="#00f2ff" stroke="#0f172a" stroke-width="1" />
+                        <circle cx="602" cy="400" r="4.5" fill="#00f2ff" stroke="#0f172a" stroke-width="1" />
+                        <circle cx="354" cy="281" r="4" fill="#a855f7" stroke="#0f172a" stroke-width="1" />
+                        <circle cx="446" cy="281" r="4" fill="#a855f7" stroke="#0f172a" stroke-width="1" />
+                        <text x="400" y="218" text-anchor="middle" font-size="11.5" font-weight="700" letter-spacing="3.5" fill="#e2e8f0">CHRONOS // 3D</text>
+                        <text x="400" y="233" text-anchor="middle" font-size="8" font-weight="500" letter-spacing="2.8" fill="#00f2ff">DLC TITANIUM • CARBON</text>
+                    </g>
+
+                    <!-- Volante regulador oscilando -->
+                    <g transform="translate(400, 281)" class="strong-dim">
+                        <g id="balanceRotor">
+                            <circle r="30" fill="none" stroke="url(#gearGoldPale)" stroke-width="3.6" />
+                            <line x1="-28" y1="0" x2="28" y2="0" stroke="#94a3b8" stroke-width="1.8" />
+                            <line x1="0" y1="-28" x2="0" y2="28" stroke="#94a3b8" stroke-width="1.8" />
+                            <circle r="14" fill="none" stroke="#00f2ff" stroke-width="1.1" stroke-dasharray="4 3" />
+                        </g>
+                        <circle r="5" fill="url(#amethystCore)" stroke="#0f172a" stroke-width="1" />
+                    </g>
+                </svg>
+            </div>
+
+            <!-- CAPA 4: Bisel exterior de titanio DLC, tornillos Torx e índices geométricos (SIN signos zodiacales) -->
+            <div class="watch-layer layer-bezel" data-layer="bezel">
+                <svg viewBox="0 0 800 800" filter="url(#shadowLayer)">
+                    <g class="dim-in-lume">
+                        <path fill-rule="evenodd" d="
+                            M 400,66 A 334,334 0 1,0 400,734 A 334,334 0 1,0 400,66 Z
+                            M 400,156 A 244,244 0 1,1 400,644 A 244,244 0 1,1 400,156 Z"
+                            fill="url(#dlcTitanium)" stroke="#06070b" stroke-width="3" />
+                        <circle cx="400" cy="400" r="318" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="1.4" />
+                        <circle cx="400" cy="400" r="264" fill="none" stroke="rgba(0, 242, 255, 0.25)" stroke-width="1.2" />
+                        <circle cx="400" cy="400" r="245" fill="none" stroke="rgba(168, 85, 247, 0.35)" stroke-width="1.8" />
+                    </g>
+                    <g id="torxLayer" class="dim-in-lume"></g>
+                    <g id="minuteTicksLayer" class="dim-in-lume"></g>
+                    <g id="indicesLayer"></g>
+                </svg>
+            </div>
+
+            <!-- CAPA 5: Manecillas esqueletizadas tipo baton -->
+            <div class="watch-layer layer-hands" data-layer="hands">
+                <svg viewBox="0 0 800 800" filter="url(#shadowHands)">
+                    <!-- Hora -->
+                    <g id="hourHand" transform="rotate(0 400 400)">
+                        <polygon points="400,262 411,392 400,424 389,392" class="dim-in-lume" fill="url(#brushedSilver)" stroke="#0f172a" stroke-width="1.3" />
+                        <polygon points="400,320 404.5,382 400,395 395.5,382" fill="#080a10" class="dim-in-lume" />
+                        <line x1="400" y1="274" x2="400" y2="314" class="lume-glow" stroke="#cffafe" stroke-width="4.4" stroke-linecap="round" />
+                    </g>
+                    <!-- Minuto -->
+                    <g id="minuteHand" transform="rotate(0 400 400)">
+                        <polygon points="400,188 408.5,392 400,432 391.5,392" class="dim-in-lume" fill="url(#brushedSilver)" stroke="#0f172a" stroke-width="1.2" />
+                        <polygon points="400,274 403.5,382 400,398 396.5,382" fill="#080a10" class="dim-in-lume" />
+                        <line x1="400" y1="202" x2="400" y2="266" class="lume-glow" stroke="#cffafe" stroke-width="3.6" stroke-linecap="round" />
+                    </g>
+                    <!-- Segundero con punta luminosa cian/amatista -->
+                    <g id="secondHand" transform="rotate(0 400 400)">
+                        <line x1="400" y1="454" x2="400" y2="174" class="lume-violet" stroke="url(#secondGrad)" stroke-width="2" stroke-linecap="round" />
+                        <path d="M 400,432 A 8,8 0 1,0 400,448 A 5.5,5.5 0 1,1 400,432 Z" fill="#e6c687" filter="url(#softGlow)" />
+                        <circle cx="400" cy="208" r="2.8" class="lume-glow" fill="#e0f2fe" />
+                    </g>
+                </svg>
+            </div>
+
+            <!-- CAPA 6: Anillo / núcleo de energía central cian-amatista -->
+            <div class="watch-layer layer-core" data-layer="core">
+                <svg viewBox="0 0 800 800">
+                    <circle cx="400" cy="400" r="105" fill="url(#coreEnergyGrad)" class="core-pulse" />
+                    <circle cx="400" cy="400" r="14" fill="url(#dlcTitanium)" stroke="#06070b" stroke-width="2" class="dim-in-lume" />
+                    <circle cx="400" cy="400" r="7.5" fill="url(#amethystCore)" stroke="#00f2ff" stroke-width="1.5" filter="url(#softGlow)" />
+                    <circle cx="397.5" cy="397.5" r="2.1" fill="#ffffff" opacity="0.92" />
+                </svg>
+            </div>
+
+            <!-- CAPA 7: Cristal de zafiro curvo y reflejo especular -->
+            <div class="watch-layer layer-sapphire" data-layer="sapphire">
+                <svg viewBox="0 0 800 800" class="dim-in-lume">
+                    <g clip-path="url(#glassClip)">
+                        <path d="M 164,310 A 244,244 0 0,1 592,222 C 470,268 320,308 164,310 Z" fill="url(#arSapphire)" />
+                        <rect id="sapphireSheen" x="0" y="0" width="120" height="820" fill="rgba(255,255,255,0.18)" opacity="0" />
+                    </g>
+                    <circle cx="400" cy="400" r="256" fill="none" stroke="rgba(0, 242, 255, 0.14)" stroke-width="1.4" />
+                </svg>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Barra de controles inferior minimalista -->
+    <nav class="control-bar" aria-label="Controles del reloj">
+        <div class="digital-readout" id="digitalClock" title="Hora actual">00:00:00</div>
+
+        <button class="ctrl-btn active-violet" id="btnReplay" title="Repetir animación de construcción 3D">
+            <span>↻ Reconstruir</span>
+        </button>
+
+        <button class="ctrl-btn active-cyan" id="btnToggle3D" title="Pausar o reanudar inclinación 3D interactiva">
+            <span id="label3D">3D: Activo</span>
+        </button>
+
+        <button class="ctrl-btn active-violet" id="btnToggleEther" title="Pausar o mostrar partículas de éter">
+            <span id="labelEther">Éter: Activo</span>
+        </button>
+
+        <button class="ctrl-btn" id="btnAsteroids" title="Lanzar lluvia de asteroides y rotar constelación zodiacal">
+            <span>☄ Asteroides</span>
+        </button>
+
+        <button class="ctrl-btn" id="btnLume" title="Alternar modo Super-LumiNova">
+            <span id="lumeLabel">Lume</span>
+        </button>
+
+        <button class="ctrl-btn active-cyan" id="btnSweep" title="Alternar movimiento del segundero">
+            <span id="sweepLabel">Segundero: Fluido</span>
+        </button>
+
+        <button class="ctrl-btn" id="btnFullscreen" title="Pantalla completa">
+            <span id="fsLabel">Pantalla completa</span>
+        </button>
+    </nav>
+
+    <script>
+        (function () {
+            const SVG_NS = 'http://www.w3.org/2000/svg';
+
+            function createSvgEl(tag, attrs = {}) {
+                const el = document.createElementNS(SVG_NS, tag);
+                for (const [k, v] of Object.entries(attrs)) {
+                    el.setAttribute(k, v);
+                }
+                return el;
+            }
+
+            // 1. Campo estelar sutil en la placa obsidiana
+            function buildStarfield() {
+                const layer = document.getElementById('starfieldLayer');
+                for (let i = 0; i < 42; i++) {
+                    const r = 46 + ((i * 67) % 186);
+                    const a = (i * 137.5) * (Math.PI / 180);
+                    layer.appendChild(createSvgEl('circle', {
+                        cx: 400 + Math.cos(a) * r,
+                        cy: 400 + Math.sin(a) * r,
+                        r: (i % 5 === 0) ? 1.6 : 0.9,
+                        fill: i % 3 === 0 ? '#00f2ff' : (i % 4 === 0 ? '#c084fc' : '#e6c687'),
+                        opacity: 0.32 + (i % 3) * 0.16
+                    }));
+                }
+            }
+
+            // 2. Tornillos Torx mecanizados en el bisel DLC
+            function buildTorxScrews() {
+                const layer = document.getElementById('torxLayer');
+                const radius = 304;
+                for (let i = 0; i < 8; i++) {
+                    const angle = (i * 45 + 22.5) * (Math.PI / 180);
+                    const cx = 400 + Math.cos(angle) * radius;
+                    const cy = 400 + Math.sin(angle) * radius;
+                    const g = createSvgEl('g', { transform: `translate(${cx}, ${cy})` });
+                    g.appendChild(createSvgEl('circle', { r: 9.5, fill: '#06070b' }));
+                    const hex = [];
+                    for (let h = 0; h < 6; h++) {
+                        const ha = (h * 60 + 30) * (Math.PI / 180);
+                        hex.push(`${Math.cos(ha) * 7.4},${Math.sin(ha) * 7.4}`);
+                    }
+                    g.appendChild(createSvgEl('polygon', { points: hex.join(' '), fill: 'url(#brushedSilver)', stroke: '#0f172a', 'stroke-width': 1 }));
+                    const star = [];
+                    for (let s = 0; s < 12; s++) {
+                        const r = s % 2 === 0 ? 4 : 2;
+                        const sa = (s * 30) * (Math.PI / 180);
+                        star.push(`${Math.cos(sa) * r},${Math.sin(sa) * r}`);
+                    }
+                    g.appendChild(createSvgEl('polygon', { points: star.join(' '), fill: '#0a0d14' }));
+                    layer.appendChild(g);
+                }
+            }
+
+            // 3. Marcas finas de minutos
+            function buildMinuteTicks() {
+                const layer = document.getElementById('minuteTicksLayer');
+                for (let i = 0; i < 60; i++) {
+                    if (i % 5 === 0) continue;
+                    const a = (i * 6 - 90) * (Math.PI / 180);
+                    layer.appendChild(createSvgEl('line', {
+                        x1: 400 + Math.cos(a) * 260,
+                        y1: 400 + Math.sin(a) * 260,
+                        x2: 400 + Math.cos(a) * 250,
+                        y2: 400 + Math.sin(a) * 250,
+                        stroke: 'rgba(148, 163, 184, 0.5)',
+                        'stroke-width': 1.2,
+                        'stroke-linecap': 'round'
+                    }));
+                }
+            }
+
+            // 4. Índices geométricos de titanio mecanizado con Super-LumiNova (sin signos zodiacales)
+            function buildIndices() {
+                const layer = document.getElementById('indicesLayer');
+                for (let i = 0; i < 12; i++) {
+                    const isQuarter = i % 3 === 0;
+                    const g = createSvgEl('g', { transform: `rotate(${i * 30} 400 400)` });
+                    const w = isQuarter ? 9 : 5.5;
+                    const h = isQuarter ? 30 : 20;
+                    const y = isQuarter ? 150 : 158;
+
+                    g.appendChild(createSvgEl('rect', {
+                        x: 400 - w / 2, y, width: w, height: h, rx: 2,
+                        fill: 'url(#brushedSilver)', stroke: '#06070b', 'stroke-width': 1, class: 'dim-in-lume'
+                    }));
+                    g.appendChild(createSvgEl('rect', {
+                        x: 400 - (w - 3.2) / 2, y: y + 2.2, width: w - 3.2, height: h - 4.4, rx: 1,
+                        fill: isQuarter ? '#00f2ff' : '#c084fc', class: 'lume-glow'
+                    }));
+                    g.appendChild(createSvgEl('circle', {
+                        cx: 400, cy: 128, r: isQuarter ? 3.2 : 1.8,
+                        fill: isQuarter ? '#00f2ff' : 'rgba(168, 85, 247, 0.72)', class: 'lume-glow'
+                    }));
+                    layer.appendChild(g);
+                }
+            }
+
+            // 5. Engranajes mecánicos procedurales
+            function createGearPath(outerR, teeth, toothDepth) {
+                let d = '';
+                const step = (Math.PI * 2) / teeth;
+                const rBase = outerR - toothDepth;
+                for (let i = 0; i < teeth; i++) {
+                    const a0 = i * step, a1 = a0 + step * 0.22, a2 = a0 + step * 0.42, a3 = a0 + step * 0.64, a4 = a0 + step * 0.84;
+                    const p = (r, a) => `${(Math.cos(a) * r).toFixed(2)},${(Math.sin(a) * r).toFixed(2)}`;
+                    d += (i === 0 ? `M ${p(rBase, a0)} ` : `L ${p(rBase, a0)} `);
+                    d += `L ${p(rBase, a1)} L ${p(outerR, a2)} L ${p(outerR, a3)} L ${p(rBase, a4)} `;
+                }
+                return d + 'Z';
+            }
+
+            const gears = [];
+            function buildGears() {
+                const layer = document.getElementById('gearsLayer');
+                const specs = [
+                    { x: 400, y: 400, outerR: 138, innerR: 16, teeth: 34, toothDepth: 8, spokes: 6, fill: 'url(#graphiteBridge)', speed: 6 },
+                    { x: 320, y: 454, outerR: 54, innerR: 9, teeth: 16, toothDepth: 6, spokes: 5, fill: 'url(#gearTitanium)', speed: -15 },
+                    { x: 484, y: 446, outerR: 48, innerR: 8, teeth: 15, toothDepth: 6, spokes: 5, fill: 'url(#gearGoldPale)', speed: 18 },
+                    { x: 400, y: 400, outerR: 78, innerR: 12, teeth: 22, toothDepth: 7, spokes: 6, fill: 'url(#gearTitanium)', speed: -11 },
+                    { x: 400, y: 400, outerR: 40, innerR: 10, teeth: 14, toothDepth: 5, spokes: 5, fill: 'url(#gearGoldPale)', speed: 24 }
+                ];
+                specs.forEach(s => {
+                    const g = createSvgEl('g', { transform: `translate(${s.x}, ${s.y})` });
+                    const rotor = createSvgEl('g');
+                    rotor.appendChild(createSvgEl('path', { d: createGearPath(s.outerR, s.teeth, s.toothDepth), fill: s.fill, stroke: '#090b10', 'stroke-width': 1.1 }));
+                    const holeR = s.outerR - s.toothDepth - 8;
+                    rotor.appendChild(createSvgEl('circle', { r: holeR, fill: '#070a12', opacity: 0.72, stroke: '#334155', 'stroke-width': 0.9 }));
+                    for (let k = 0; k < s.spokes; k++) {
+                        const a = (k * 360 / s.spokes) * (Math.PI / 180);
+                        rotor.appendChild(createSvgEl('line', { x1: 0, y1: 0, x2: Math.cos(a) * (holeR + 2), y2: Math.sin(a) * (holeR + 2), stroke: s.fill, 'stroke-width': Math.max(3, s.outerR * 0.08) }));
+                    }
+                    rotor.appendChild(createSvgEl('circle', { r: s.innerR, fill: s.fill, stroke: '#090b10', 'stroke-width': 1.1 }));
+                    rotor.appendChild(createSvgEl('circle', { r: Math.max(3, s.innerR * 0.42), fill: 'url(#amethystCore)' }));
+                    g.appendChild(rotor);
+                    layer.appendChild(g);
+                    gears.push({ rotor, speed: s.speed, angle: Math.random() * 360 });
+                });
+            }
+
+            // 6. Constelaciones Zodiacales (Esquina superior derecha, rotan 1 por cada lluvia de asteroides)
+            const ZODIAC_CONSTELLATIONS = [
+                { name: 'ARIES', stars: [[0.2, 0.45], [0.48, 0.42], [0.68, 0.50], [0.78, 0.62]], lines: [[0,1],[1,2],[2,3]] },
+                { name: 'TAURO', stars: [[0.18, 0.30], [0.42, 0.46], [0.54, 0.48], [0.62, 0.54], [0.48, 0.58], [0.78, 0.32], [0.78, 0.68]], lines: [[0,1],[1,2],[2,3],[3,4],[4,1],[2,5],[3,6]] },
+                { name: 'GÉMINIS', stars: [[0.30, 0.22], [0.34, 0.44], [0.30, 0.66], [0.24, 0.80], [0.62, 0.24], [0.60, 0.48], [0.66, 0.72], [0.74, 0.82]], lines: [[0,1],[1,2],[2,3],[4,5],[5,6],[6,7],[0,4],[1,5]] },
+                { name: 'CÁNCER', stars: [[0.50, 0.24], [0.48, 0.48], [0.46, 0.62], [0.28, 0.78], [0.70, 0.74]], lines: [[0,1],[1,2],[2,3],[2,4]] },
+                { name: 'LEO', stars: [[0.26, 0.46], [0.30, 0.30], [0.44, 0.24], [0.52, 0.36], [0.42, 0.48], [0.64, 0.56], [0.80, 0.50], [0.70, 0.68]], lines: [[0,1],[1,2],[2,3],[3,4],[4,0],[4,5],[5,6],[6,7],[7,5]] },
+                { name: 'VIRGO', stars: [[0.22, 0.36], [0.38, 0.46], [0.50, 0.34], [0.62, 0.48], [0.78, 0.42], [0.48, 0.68], [0.34, 0.76]], lines: [[0,1],[1,2],[2,3],[3,4],[1,5],[5,6],[3,5]] },
+                { name: 'LIBRA', stars: [[0.50, 0.26], [0.28, 0.48], [0.72, 0.48], [0.34, 0.76], [0.66, 0.76]], lines: [[0,1],[0,2],[1,2],[1,3],[2,4]] },
+                { name: 'ESCORPIO', stars: [[0.24, 0.30], [0.28, 0.44], [0.26, 0.58], [0.38, 0.46], [0.50, 0.54], [0.58, 0.68], [0.68, 0.76], [0.78, 0.72], [0.80, 0.62]], lines: [[0,3],[1,3],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8]] },
+                { name: 'SAGITARIO', stars: [[0.26, 0.58], [0.42, 0.46], [0.54, 0.44], [0.68, 0.52], [0.64, 0.70], [0.38, 0.70], [0.52, 0.28]], lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[1,6],[2,6]] },
+                { name: 'CAPRICORNIO', stars: [[0.20, 0.38], [0.42, 0.44], [0.66, 0.34], [0.80, 0.46], [0.64, 0.68], [0.40, 0.68]], lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]] },
+                { name: 'ACUARIO', stars: [[0.18, 0.38], [0.34, 0.32], [0.48, 0.42], [0.62, 0.36], [0.78, 0.48], [0.56, 0.62], [0.72, 0.74]], lines: [[0,1],[1,2],[2,3],[3,4],[2,5],[5,6]] },
+                { name: 'PISCIS', stars: [[0.22, 0.32], [0.30, 0.48], [0.38, 0.64], [0.50, 0.74], [0.64, 0.60], [0.76, 0.46], [0.72, 0.32]], lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]] }
+            ];
+
+            let zodiacIdx = -1;
+            const zodiacOverlay = document.getElementById('zodiacOverlay');
+            const zodiacNameEl = document.getElementById('zodiacName');
+            const cCanvas = document.getElementById('constellationCanvas');
+            const cCtx = cCanvas.getContext('2d');
+
+            function drawConstellation(sign) {
+                const w = cCanvas.width;
+                const h = cCanvas.height;
+                cCtx.clearRect(0, 0, w, h);
+
+                const padX = 16;
+                const padY = 10;
+                const pts = sign.stars.map(([nx, ny]) => ({
+                    x: padX + nx * (w - padX * 2),
+                    y: padY + ny * (h - padY * 2)
+                }));
+
+                // Líneas de conexión sutiles en cian/amatista
+                const lineGrad = cCtx.createLinearGradient(0, 0, w, h);
+                lineGrad.addColorStop(0, 'rgba(0, 242, 255, 0.68)');
+                lineGrad.addColorStop(0.55, 'rgba(168, 85, 247, 0.65)');
+                lineGrad.addColorStop(1, 'rgba(230, 198, 135, 0.68)');
+
+                cCtx.strokeStyle = lineGrad;
+                cCtx.lineWidth = 1.25;
+                cCtx.beginPath();
+                sign.lines.forEach(([a, b]) => {
+                    cCtx.moveTo(pts[a].x, pts[a].y);
+                    cCtx.lineTo(pts[b].x, pts[b].y);
+                });
+                cCtx.stroke();
+
+                // Nodos de estrellas brillantes
+                pts.forEach((p, idx) => {
+                    const r = idx % 2 === 0 ? 3.2 : 2.3;
+                    const halo = cCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3.8);
+                    halo.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+                    halo.addColorStop(0.35, idx % 2 === 0 ? 'rgba(0, 242, 255, 0.5)' : 'rgba(168, 85, 247, 0.45)');
+                    halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                    cCtx.fillStyle = halo;
+                    cCtx.beginPath();
+                    cCtx.arc(p.x, p.y, r * 3.8, 0, Math.PI * 2);
+                    cCtx.fill();
+
+                    cCtx.fillStyle = '#ffffff';
+                    cCtx.beginPath();
+                    cCtx.arc(p.x, p.y, r * 0.7, 0, Math.PI * 2);
+                    cCtx.fill();
+                });
+
+                zodiacNameEl.textContent = sign.name;
+            }
+
+            // 7. Lluvia de asteroides detrás del reloj 3D (~7 segundos)
+            const asteroidCanvas = document.getElementById('asteroidCanvas');
+            const aCtx = asteroidCanvas.getContext('2d');
+            const etherCanvas = document.getElementById('etherCanvas');
+            const eCtx = etherCanvas.getContext('2d');
+            let asteroids = [];
+            let debris = [];
+            let etherMotes = [];
+            let etherActive = true;
+            let lastTriggeredMinute = -1;
+            let showerHideTimer = null;
+
+            function resizeCanvas() {
+                asteroidCanvas.width = window.innerWidth;
+                asteroidCanvas.height = window.innerHeight;
+                etherCanvas.width = window.innerWidth;
+                etherCanvas.height = window.innerHeight;
+            }
+
+            function initEtherMotes() {
+                etherMotes = [];
+                const count = 42;
+                const colors = ['230, 198, 135', '0, 242, 255', '168, 85, 247'];
+                for (let i = 0; i < count; i++) {
+                    etherMotes.push({
+                        x: Math.random() * window.innerWidth,
+                        y: Math.random() * window.innerHeight,
+                        r: 0.9 + Math.random() * 1.9,
+                        vx: (Math.random() - 0.5) * 12,
+                        vy: -5 - Math.random() * 11,
+                        alpha: 0.22 + Math.random() * 0.52,
+                        color: colors[i % colors.length]
+                    });
+                }
+            }
+
+            function updateEther(dt) {
+                eCtx.clearRect(0, 0, etherCanvas.width, etherCanvas.height);
+                if (!etherActive) return;
+
+                etherMotes.forEach(m => {
+                    m.x += m.vx * dt;
+                    m.y += m.vy * dt;
+
+                    if (m.y < -12) {
+                        m.y = etherCanvas.height + 12;
+                        m.x = Math.random() * etherCanvas.width;
+                    }
+                    if (m.x < -12) m.x = etherCanvas.width + 12;
+                    if (m.x > etherCanvas.width + 12) m.x = -12;
+
+                    eCtx.beginPath();
+                    eCtx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+                    eCtx.fillStyle = `rgba(${m.color}, ${m.alpha.toFixed(2)})`;
+                    eCtx.fill();
+                });
+            }
+
+            function spawnAsteroid(delayMs) {
+                setTimeout(() => {
+                    const w = asteroidCanvas.width;
+                    const h = asteroidCanvas.height;
+                    const fromTop = Math.random() < 0.65;
+                    const startX = fromTop ? Math.random() * (w * 0.9) - w * 0.1 : -80 - Math.random() * 100;
+                    const startY = fromTop ? -80 - Math.random() * 100 : Math.random() * (h * 0.45) - 60;
+
+                    const angle = (Math.PI / 4) + (Math.random() - 0.5) * 0.22;
+                    const speed = 340 + Math.random() * 340;
+                    const size = 2.6 + Math.random() * 4.4;
+                    const palettes = [
+                        { core: '235, 252, 255', trail: '0, 242, 255' },
+                        { core: '245, 232, 255', trail: '168, 85, 247' },
+                        { core: '255, 255, 255', trail: '165, 243, 252' }
+                    ];
+                    const palette = palettes[Math.floor(Math.random() * palettes.length)];
+
+                    const vertices = [];
+                    const vCount = 6 + Math.floor(Math.random() * 3);
+                    for (let i = 0; i < vCount; i++) {
+                        const va = (i / vCount) * Math.PI * 2;
+                        const vr = size * (0.68 + Math.random() * 0.45);
+                        vertices.push({ x: Math.cos(va) * vr, y: Math.sin(va) * vr });
+                    }
+
+                    asteroids.push({
+                        x: startX, y: startY,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        size,
+                        trailLen: 115 + Math.random() * 185,
+                        rotation: Math.random() * Math.PI * 2,
+                        rotSpeed: (Math.random() - 0.5) * 4.5,
+                        palette, vertices
+                    });
+                }, delayMs);
+            }
+
+            function triggerAsteroidShower() {
+                // Rotar secuencialmente a la siguiente constelación zodiacal
+                zodiacIdx = (zodiacIdx + 1) % ZODIAC_CONSTELLATIONS.length;
+                drawConstellation(ZODIAC_CONSTELLATIONS[zodiacIdx]);
+                zodiacOverlay.classList.add('visible');
+
+                const btn = document.getElementById('btnAsteroids');
+                if (btn) btn.classList.add('active-cyan');
+
+                // Generar oleada de asteroides distribuida en ~5.2s (total en pantalla ~7s)
+                const count = 12 + Math.floor(Math.random() * 5);
+                for (let i = 0; i < count; i++) {
+                    spawnAsteroid(i * (260 + Math.random() * 200));
+                }
+
+                if (showerHideTimer) clearTimeout(showerHideTimer);
+                showerHideTimer = setTimeout(() => {
+                    zodiacOverlay.classList.remove('visible');
+                    if (btn) btn.classList.remove('active-cyan');
+                }, 7000);
+            }
+
+            function updateAsteroids(dt) {
+                aCtx.clearRect(0, 0, asteroidCanvas.width, asteroidCanvas.height);
+
+                for (let i = asteroids.length - 1; i >= 0; i--) {
+                    const a = asteroids[i];
+                    a.x += a.vx * dt;
+                    a.y += a.vy * dt;
+                    a.rotation += a.rotSpeed * dt;
+
+                    if (Math.random() < 0.45) {
+                        debris.push({
+                            x: a.x + (Math.random() - 0.5) * a.size * 1.4,
+                            y: a.y + (Math.random() - 0.5) * a.size * 1.4,
+                            vx: -a.vx * (0.04 + Math.random() * 0.08) + (Math.random() - 0.5) * 32,
+                            vy: -a.vy * (0.04 + Math.random() * 0.08) + (Math.random() - 0.5) * 32,
+                            r: 0.7 + Math.random() * 1.4,
+                            life: 0.45 + Math.random() * 0.5,
+                            maxLife: 0.95,
+                            color: a.palette.trail
+                        });
+                    }
+
+                    const mag = Math.hypot(a.vx, a.vy) || 1;
+                    const tailX = a.x - (a.vx / mag) * a.trailLen;
+                    const tailY = a.y - (a.vy / mag) * a.trailLen;
+
+                    const grad = aCtx.createLinearGradient(a.x, a.y, tailX, tailY);
+                    grad.addColorStop(0, `rgba(${a.palette.core}, 0.95)`);
+                    grad.addColorStop(0.28, `rgba(${a.palette.trail}, 0.62)`);
+                    grad.addColorStop(1, `rgba(${a.palette.trail}, 0)`);
+
+                    aCtx.save();
+                    aCtx.beginPath();
+                    aCtx.moveTo(a.x, a.y);
+                    aCtx.lineTo(tailX, tailY);
+                    aCtx.strokeStyle = grad;
+                    aCtx.lineWidth = a.size * 1.15;
+                    aCtx.lineCap = 'round';
+                    aCtx.stroke();
+
+                    const halo = aCtx.createRadialGradient(a.x, a.y, 0, a.x, a.y, a.size * 4.2);
+                    halo.addColorStop(0, `rgba(${a.palette.core}, 0.85)`);
+                    halo.addColorStop(0.35, `rgba(${a.palette.trail}, 0.32)`);
+                    halo.addColorStop(1, `rgba(${a.palette.trail}, 0)`);
+                    aCtx.fillStyle = halo;
+                    aCtx.beginPath();
+                    aCtx.arc(a.x, a.y, a.size * 4.2, 0, Math.PI * 2);
+                    aCtx.fill();
+
+                    aCtx.translate(a.x, a.y);
+                    aCtx.rotate(a.rotation);
+                    aCtx.beginPath();
+                    a.vertices.forEach((v, idx) => idx === 0 ? aCtx.moveTo(v.x, v.y) : aCtx.lineTo(v.x, v.y));
+                    aCtx.closePath();
+                    aCtx.fillStyle = `rgba(${a.palette.core}, 0.96)`;
+                    aCtx.fill();
+                    aCtx.restore();
+
+                    if (a.x - a.trailLen > asteroidCanvas.width + 120 || a.y - a.trailLen > asteroidCanvas.height + 120) {
+                        asteroids.splice(i, 1);
+                    }
+                }
+
+                for (let i = debris.length - 1; i >= 0; i--) {
+                    const p = debris[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.life -= dt;
+                    if (p.life <= 0) { debris.splice(i, 1); continue; }
+                    aCtx.beginPath();
+                    aCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    aCtx.fillStyle = `rgba(${p.color}, ${Math.max(0, p.life / p.maxLife).toFixed(2)})`;
+                    aCtx.fill();
+                }
+            }
+
+            // 8. Animación cinematográfica de auto-ensamblaje 3D (~2.2s)
+            const watchRoot = document.getElementById('watchRoot');
+            const layerOrder = ['backplate', 'gears', 'bridges', 'bezel', 'hands', 'core', 'sapphire'];
+            let assemblyTimers = [];
+
+            function runAssemblySequence() {
+                assemblyTimers.forEach(t => clearTimeout(t));
+                assemblyTimers = [];
+
+                watchRoot.style.setProperty('--tilt-x', '16deg');
+                watchRoot.style.setProperty('--tilt-y', '-14deg');
+                watchRoot.classList.add('resetting-tilt', 'exploded');
+
+                layerOrder.forEach(name => {
+                    const el = watchRoot.querySelector(`[data-layer="${name}"]`);
+                    if (el) el.style.transitionDelay = '0ms';
+                });
+
+                const sheen = document.getElementById('sapphireSheen');
+                sheen.classList.remove('sapphire-sheen-anim');
+
+                assemblyTimers.push(setTimeout(() => {
+                    watchRoot.classList.remove('exploded');
+                    layerOrder.forEach((name, idx) => {
+                        const el = watchRoot.querySelector(`[data-layer="${name}"]`);
+                        if (el) el.style.transitionDelay = `${idx * 170}ms`;
+                    });
+                }, 80));
+
+                assemblyTimers.push(setTimeout(() => {
+                    watchRoot.style.setProperty('--tilt-x', '0deg');
+                    watchRoot.style.setProperty('--tilt-y', '0deg');
+                    sheen.classList.add('sapphire-sheen-anim');
+                }, 1650));
+
+                assemblyTimers.push(setTimeout(() => {
+                    watchRoot.classList.remove('resetting-tilt');
+                    layerOrder.forEach(name => {
+                        const el = watchRoot.querySelector(`[data-layer="${name}"]`);
+                        if (el) el.style.transitionDelay = '0ms';
+                    });
+                }, 2350));
+            }
+
+            // 9. Parallax 3D interactivo con mouse / touch
+            let is3DActive = true;
+
+            function handleTilt(clientX, clientY) {
+                if (!is3DActive) return;
+                const nx = (clientX / window.innerWidth) * 2 - 1;
+                const ny = (clientY / window.innerHeight) * 2 - 1;
+                const maxTilt = 15;
+                watchRoot.style.setProperty('--tilt-x', `${(-ny * maxTilt).toFixed(2)}deg`);
+                watchRoot.style.setProperty('--tilt-y', `${(nx * maxTilt).toFixed(2)}deg`);
+            }
+
+            window.addEventListener('mousemove', e => handleTilt(e.clientX, e.clientY));
+            window.addEventListener('touchmove', e => {
+                if (e.touches.length > 0) handleTilt(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            window.addEventListener('mouseleave', () => {
+                watchRoot.style.setProperty('--tilt-x', '0deg');
+                watchRoot.style.setProperty('--tilt-y', '0deg');
+            });
+
+            // 10. Bucle principal del reloj
+            let sweepMode = true;
+            const hourEl = document.getElementById('hourHand');
+            const minuteEl = document.getElementById('minuteHand');
+            const secondEl = document.getElementById('secondHand');
+            const digitalEl = document.getElementById('digitalClock');
+            const balanceRotor = document.getElementById('balanceRotor');
+            const moonRotor = document.getElementById('moonDiscRotor');
+
+            let lastTime = performance.now();
+            let oscPhase = 0;
+            let moonAngle = 0;
+            const pad = n => String(n).padStart(2, '0');
+
+            function updateClock(nowMs) {
+                const dt = Math.min(0.1, (nowMs - lastTime) / 1000);
+                lastTime = nowMs;
+
+                const d = new Date();
+                const ms = d.getMilliseconds();
+                const sec = d.getSeconds();
+                const min = d.getMinutes();
+                const hr = d.getHours() % 12;
+
+                const secAngle = sweepMode ? (sec + ms / 1000) * 6 : sec * 6;
+                const minAngle = (min + sec / 60) * 6;
+                const hrAngle = (hr + min / 60 + sec / 3600) * 30;
+
+                secondEl.setAttribute('transform', `rotate(${secAngle.toFixed(2)} 400 400)`);
+                minuteEl.setAttribute('transform', `rotate(${minAngle.toFixed(2)} 400 400)`);
+                hourEl.setAttribute('transform', `rotate(${hrAngle.toFixed(2)} 400 400)`);
+                digitalEl.textContent = `${pad(d.getHours())}:${pad(min)}:${pad(sec)}`;
+
+                // Lluvia automática de asteroides + constelación cada minuto (segundo 00)
+                if (sec === 0 && min !== lastTriggeredMinute) {
+                    lastTriggeredMinute = min;
+                    triggerAsteroidShower();
+                }
+
+                gears.forEach(g => {
+                    g.angle = (g.angle + g.speed * dt) % 360;
+                    g.rotor.setAttribute('transform', `rotate(${g.angle.toFixed(2)})`);
+                });
+
+                oscPhase += dt * Math.PI * 2 * 4;
+                balanceRotor.setAttribute('transform', `rotate(${(Math.sin(oscPhase) * 112).toFixed(1)})`);
+
+                moonAngle = (moonAngle + 3.2 * dt) % 360;
+                moonRotor.setAttribute('transform', `rotate(${moonAngle.toFixed(2)} 400 526)`);
+
+                updateAsteroids(dt);
+                updateEther(dt);
+                requestAnimationFrame(updateClock);
+            }
+
+            // Controles
+            document.getElementById('btnReplay').addEventListener('click', runAssemblySequence);
+
+            document.getElementById('btnToggle3D').addEventListener('click', function () {
+                is3DActive = !is3DActive;
+                this.classList.toggle('active-cyan', is3DActive);
+                document.getElementById('label3D').textContent = is3DActive ? '3D: Activo' : '3D: Pausado';
+                if (!is3DActive) {
+                    watchRoot.classList.add('resetting-tilt');
+                    watchRoot.style.setProperty('--tilt-x', '0deg');
+                    watchRoot.style.setProperty('--tilt-y', '0deg');
+                    setTimeout(() => watchRoot.classList.remove('resetting-tilt'), 600);
+                }
+            });
+
+            document.getElementById('btnToggleEther').addEventListener('click', function () {
+                etherActive = !etherActive;
+                this.classList.toggle('active-violet', etherActive);
+                document.getElementById('labelEther').textContent = etherActive ? 'Éter: Activo' : 'Éter: Pausado';
+                etherCanvas.style.opacity = etherActive ? '1' : '0';
+            });
+
+            document.getElementById('btnAsteroids').addEventListener('click', triggerAsteroidShower);
+
+            document.getElementById('btnLume').addEventListener('click', function () {
+                const isLume = document.body.classList.toggle('lume-active');
+                this.classList.toggle('active-cyan', isLume);
+            });
+
+            document.getElementById('btnSweep').addEventListener('click', function () {
+                sweepMode = !sweepMode;
+                this.classList.toggle('active-cyan', sweepMode);
+                document.getElementById('sweepLabel').textContent = sweepMode ? 'Segundero: Fluido' : 'Segundero: Saltos';
+            });
+
+            document.getElementById('btnSweep').addEventListener('click', function () {
+                sweepMode = !sweepMode;
+                this.classList.toggle('active-cyan', sweepMode);
+                document.getElementById('sweepLabel').textContent = sweepMode ? 'Fluido' : 'Saltos';
+            });
+
+            document.getElementById('btnFullscreen').addEventListener('click', function () {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                } else {
+                    document.exitFullscreen().catch(() => {});
+                }
+            });
+
+            document.addEventListener('fullscreenchange', () => {
+                document.getElementById('fsLabel').textContent = document.fullscreenElement ? 'Salir pantalla' : 'Pantalla completa';
+            });
+
+            window.addEventListener('resize', resizeCanvas);
+
+            // Arranque
+            resizeCanvas();
+            initEtherMotes();
+            buildStarfield();
+            buildTorxScrews();
+            buildMinuteTicks();
+            buildIndices();
+            buildGears();
+            requestAnimationFrame(updateClock);
+            runAssemblySequence();
+        })();
+    </script>
+</body>
+</html>
