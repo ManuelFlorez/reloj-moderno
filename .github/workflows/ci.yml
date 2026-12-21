@@ -61,7 +61,7 @@ jobs:
       - name: Preparar el sitio estático
         run: |
           mkdir -p _site
-          cp -r index.html styles.css js og-image.png _site/
+          cp -r index.html styles.css js icons manifest.webmanifest sw.js og-image.png _site/
 
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5

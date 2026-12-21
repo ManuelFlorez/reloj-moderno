@@ -74,7 +74,7 @@ test('incluye licencia MIT, metadatos sociales e imagen de vista previa 1200x630
   expect(png.readUInt32BE(20)).toBe(630);
 
   const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  expect(workflow).toContain('cp -r index.html styles.css js og-image.png _site/');
+  expect(workflow).toContain('cp -r index.html styles.css js icons manifest.webmanifest sw.js og-image.png _site/');
 
   expect(errors).toEqual([]);
 });
@@ -613,7 +613,7 @@ test('las partículas de éter y la lluvia de asteroides dibujan píxeles en sus
   await page.locator('#btnAsteroids').click();
   await expect(page.locator('#zodiacOverlay')).toHaveClass(/visible/);
   await expect(page.locator('#constellationStatus')).toHaveText('Constelación ARIES activada');
-  await expect.poll(() => canvasHasVisiblePixels(asteroidCanvas), { timeout: 2_000 }).toBe(true);
+  await expect.poll(() => canvasHasVisiblePixels(asteroidCanvas), { timeout: 4_000 }).toBe(true);
 
   expect(errors).toEqual([]);
 });

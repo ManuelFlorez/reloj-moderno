@@ -1210,10 +1210,22 @@
         scheduleClockUpdate();
     });
 
+    // PWA: el service worker solo se registra en HTTP(S), nunca en file://.
+    function registerServiceWorker() {
+        if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+        if (!('serviceWorker' in navigator)) return;
+        const register = () => {
+            navigator.serviceWorker.register('./sw.js').catch(() => {});
+        };
+        if (document.readyState === 'complete') register();
+        else window.addEventListener('load', register, { once: true });
+    }
+
     // Arranque
     if (document.hidden) {
         document.body.classList.add('page-hidden');
     }
+    registerServiceWorker();
     resizeCanvas();
     if (etherActive) initEtherMotes();
     buildStarfield();
