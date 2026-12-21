@@ -23,6 +23,18 @@
     <meta name="twitter:image:alt" content="Reloj híbrido analógico y digital con esfera mecánica 3D en tonos cian y violeta">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23030408' stroke='%2300f2ff' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23a855f7'/%3E%3Cpath d='M32 32V16M32 32l10 7' stroke='%23e2e8f0' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
     <title>Reloj Híbrido Moderno Místico 3D</title>
+    <script>
+        // Aplicar la clase antes del primer pintado para evitar parpadeos de animación.
+        (function () {
+            try {
+                if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    document.documentElement.classList.add('reduced-motion');
+                }
+            } catch {
+                // Sin matchMedia se mantiene el comportamiento normal.
+            }
+        })();
+    </script>
     <!-- Fuente Inter autoalojada e incrustada (subconjunto latin variable, SIL OFL 1.1) -->
     <style>
         @font-face {
@@ -328,6 +340,20 @@
             justify-content: center;
         }
 
+        .settings-note {
+            grid-column: 1 / -1;
+            margin: 0;
+            padding: 4px 2px 0;
+            font-size: 0.72rem;
+            line-height: 1.35;
+            color: #cbd5e1;
+            text-align: center;
+        }
+
+        .settings-note[hidden] {
+            display: none;
+        }
+
         /* Mejora progresiva: blur solo si hay soporte y en pantallas anchas.
            En móvil o sin soporte se mantiene el fondo opaco para ahorrar GPU. */
         @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -496,15 +522,22 @@
             }
         }
 
-        @media (prefers-reduced-motion: reduce) {
-            *,
-            *::before,
-            *::after {
-                animation-duration: 0.01ms !important;
-                animation-iteration-count: 1 !important;
-                scroll-behavior: auto !important;
-                transition-duration: 0.01ms !important;
-            }
+        /* Movimiento reducido: clase aplicada antes del primer pintado y
+           sincronizada con prefers-reduced-motion desde JavaScript. */
+        html.reduced-motion *,
+        html.reduced-motion *::before,
+        html.reduced-motion *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            scroll-behavior: auto !important;
+            transition-duration: 0.01ms !important;
+        }
+
+        /* Pestaña oculta: congela las animaciones CSS ambientales hasta volver. */
+        body.page-hidden *,
+        body.page-hidden *::before,
+        body.page-hidden *::after {
+            animation-play-state: paused !important;
         }
     </style>
 </head>
@@ -609,6 +642,8 @@
                     <filter id="shadowHands" x="-30%" y="-30%" width="160%" height="160%">
                         <feDropShadow dx="6" dy="12" stdDeviation="7" flood-color="#000000" flood-opacity="0.88" />
                     </filter>
+                    <!-- El resplandor se aplica a elementos pequeños: su región porcentual
+                         ya es reducida y se mantiene para no recortar el halo. -->
                     <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
                         <feGaussianBlur stdDeviation="3.5" result="blur" />
                         <feMerge>
@@ -807,6 +842,8 @@
         <button type="button" class="ctrl-btn" id="btnFullscreen" title="Pantalla completa" aria-pressed="false">
             <span id="fsLabel">Pantalla completa</span>
         </button>
+
+        <p class="settings-note" id="reducedMotionNote" hidden>Movimiento reducido activo: engranajes, volante y fase lunar siguen pausados.</p>
     </div>
 
     <script>
@@ -814,6 +851,7 @@
             const SVG_NS = 'http://www.w3.org/2000/svg';
             const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
             const PREFERENCES_KEY = 'reloj-preferencias-v1';
+            document.documentElement.classList.toggle('reduced-motion', prefersReducedMotion.matches);
 
             // Preferencias persistidas; si localStorage no está disponible se usan los valores por defecto
             function readStoredPreferences() {
@@ -1106,6 +1144,11 @@
                 aCtx.clearRect(0, 0, canvasWidth, canvasHeight);
                 if (showerHideTimer !== null) clearTimeout(showerHideTimer);
                 showerHideTimer = null;
+                if (constellationAnnounceTimer !== null) {
+                    clearTimeout(constellationAnnounceTimer);
+                    constellationAnnounceTimer = null;
+                }
+                constellationStatus.textContent = '';
                 zodiacOverlay.classList.remove('visible');
                 document.getElementById('btnAsteroids').classList.remove('active-cyan');
             }
@@ -1337,20 +1380,25 @@
                 });
             }
 
-            function runAssemblySequence() {
+            function settleAssembly() {
                 assemblyTimers.forEach(t => clearTimeout(t));
                 assemblyTimers = [];
+                isAssembling = false;
+                watchRoot.classList.remove('exploded', 'resetting-tilt', 'assembling');
+                watchRoot.style.setProperty('--tilt-x', '0deg');
+                watchRoot.style.setProperty('--tilt-y', '0deg');
+                clearLayerDelays();
+                sapphireSheen.classList.remove('sapphire-sheen-anim');
+            }
 
-                if (prefersReducedMotion.matches) {
-                    isAssembling = false;
-                    watchRoot.classList.remove('exploded', 'resetting-tilt', 'assembling');
-                    watchRoot.style.setProperty('--tilt-x', '0deg');
-                    watchRoot.style.setProperty('--tilt-y', '0deg');
-                    clearLayerDelays();
-                    sapphireSheen.classList.remove('sapphire-sheen-anim');
+            function runAssemblySequence() {
+                if (prefersReducedMotion.matches || document.hidden) {
+                    settleAssembly();
                     return;
                 }
 
+                assemblyTimers.forEach(t => clearTimeout(t));
+                assemblyTimers = [];
                 isAssembling = true;
                 watchRoot.style.setProperty('--tilt-x', '16deg');
                 watchRoot.style.setProperty('--tilt-y', '-14deg');
@@ -1606,11 +1654,14 @@
             const btnFullscreen = document.getElementById('btnFullscreen');
             const btnSettings = document.getElementById('btnSettings');
             const settingsPanel = document.getElementById('settingsPanel');
+            const reducedMotionNote = document.getElementById('reducedMotionNote');
             const fsLabel = document.getElementById('fsLabel');
             let lumeActive = getStoredBool('lumeActive', false);
             let settingsOpen = false;
 
             function syncControls() {
+                const reducedMotion = prefersReducedMotion.matches;
+
                 btnToggle3D.classList.toggle('active-cyan', is3DActive);
                 btnToggle3D.setAttribute('aria-pressed', String(is3DActive));
 
@@ -1626,8 +1677,17 @@
                 btnLume.classList.toggle('active-cyan', lumeActive);
                 btnLume.setAttribute('aria-pressed', String(lumeActive));
 
-                btnAutoAsteroids.classList.toggle('active-cyan', autoAsteroids);
-                btnAutoAsteroids.setAttribute('aria-pressed', String(autoAsteroids));
+                // La lluvia automática queda deshabilitada con movimiento reducido
+                // sin modificar la preferencia guardada para cuando se desactive.
+                btnAutoAsteroids.disabled = reducedMotion;
+                const autoAsteroidsActive = !reducedMotion && autoAsteroids;
+                btnAutoAsteroids.classList.toggle('active-cyan', autoAsteroidsActive);
+                btnAutoAsteroids.setAttribute('aria-pressed', String(autoAsteroidsActive));
+                btnAutoAsteroids.title = reducedMotion
+                    ? 'No disponible con movimiento reducido'
+                    : 'Activar o desactivar la lluvia automática de asteroides cada minuto';
+
+                reducedMotionNote.hidden = !reducedMotion;
             }
 
             // Panel de ajustes accesible (diálogo con foco atrapado y cierre con Escape o clic fuera)
@@ -1721,6 +1781,7 @@
             });
 
             btnAutoAsteroids.addEventListener('click', () => {
+                if (prefersReducedMotion.matches) return;
                 autoAsteroids = !autoAsteroids;
                 syncControls();
                 savePreferences();
@@ -1748,16 +1809,24 @@
             });
 
             prefersReducedMotion.addEventListener('change', () => {
-                is3DActive = !prefersReducedMotion.matches;
-                sweepMode = !prefersReducedMotion.matches;
-                etherActive = !prefersReducedMotion.matches;
+                const reduced = prefersReducedMotion.matches;
+                document.documentElement.classList.toggle('reduced-motion', reduced);
+
+                // Se respetan las preferencias guardadas; si no existen, los toggles
+                // parten desactivados en movimiento reducido y activados en modo normal.
                 const freshPreferences = readStoredPreferences();
-                autoAsteroids = prefersReducedMotion.matches
-                    ? false
-                    : (typeof freshPreferences.autoAsteroids === 'boolean' ? freshPreferences.autoAsteroids : true);
-                if (prefersReducedMotion.matches) {
+                const preferred = (key, fallback) => (
+                    typeof freshPreferences[key] === 'boolean' ? freshPreferences[key] : fallback
+                );
+                is3DActive = preferred('is3DActive', !reduced);
+                etherActive = preferred('etherActive', !reduced);
+                sweepMode = preferred('sweepMode', !reduced);
+                autoAsteroids = preferred('autoAsteroids', !reduced);
+
+                if (reduced) {
                     stopAsteroidShower();
-                } else if (etherMotes.length === 0) {
+                    resetTilt(true);
+                } else if (etherActive && etherMotes.length === 0) {
                     initEtherMotes();
                 }
                 syncControls();
@@ -1777,21 +1846,52 @@
             }
             window.addEventListener('resize', handleResize);
 
+            function suspendForHiddenPage() {
+                document.body.classList.add('page-hidden');
+
+                if (animationFrameId !== null) {
+                    cancelAnimationFrame(animationFrameId);
+                    animationFrameId = null;
+                }
+                if (reducedMotionTimer !== null) {
+                    clearTimeout(reducedMotionTimer);
+                    reducedMotionTimer = null;
+                }
+                lastTime = null;
+
+                // Dejar el reloj montado y sin efectos a medias para reanudar limpio.
+                settleAssembly();
+                stopAsteroidShower();
+
+                if (tiltRafId !== null) {
+                    cancelAnimationFrame(tiltRafId);
+                    tiltRafId = null;
+                }
+                pendingTilt = null;
+                if (tiltResetTimer !== null) {
+                    clearTimeout(tiltResetTimer);
+                    tiltResetTimer = null;
+                }
+                watchRoot.classList.remove('resetting-tilt');
+                watchRoot.style.setProperty('--tilt-x', '0deg');
+                watchRoot.style.setProperty('--tilt-y', '0deg');
+            }
+
             document.addEventListener('visibilitychange', () => {
                 if (document.hidden) {
-                    if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
-                    if (reducedMotionTimer !== null) clearTimeout(reducedMotionTimer);
-                    animationFrameId = null;
-                    reducedMotionTimer = null;
-                    lastTime = null;
+                    suspendForHiddenPage();
                     return;
                 }
 
+                document.body.classList.remove('page-hidden');
                 lastTime = null;
                 scheduleClockUpdate();
             });
 
             // Arranque
+            if (document.hidden) {
+                document.body.classList.add('page-hidden');
+            }
             resizeCanvas();
             if (etherActive) initEtherMotes();
             buildStarfield();
