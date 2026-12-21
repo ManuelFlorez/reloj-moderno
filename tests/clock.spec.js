@@ -74,7 +74,7 @@ test('incluye licencia MIT, metadatos sociales e imagen de vista previa 1200x630
   expect(png.readUInt32BE(20)).toBe(630);
 
   const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  expect(workflow).toContain('cp index.html og-image.png _site/');
+  expect(workflow).toContain('cp -r index.html styles.css js og-image.png _site/');
 
   expect(errors).toEqual([]);
 });
@@ -217,6 +217,8 @@ test('anuncia la constelación con una región role=status solo en disparos manu
 
 test('el disparo automático de cada minuto no modifica la región de estado', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-01-01T12:00:57') });
+  // Pausar el reloj simulado evita que la carga de la página cruce el minuto 12:01:00.
+  await page.clock.pauseAt(new Date('2026-01-01T12:00:57'));
   const errors = await openClock(page);
   const status = page.locator('#constellationStatus');
 

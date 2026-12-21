@@ -7,6 +7,7 @@ const channel = process.env.PLAYWRIGHT_CHANNEL || undefined;
 
 export default defineConfig({
   testDir: './tests',
+  testMatch: '**/*.spec.js',
   outputDir: './test-results',
   timeout: 30_000,
   expect: { timeout: 5_000 },

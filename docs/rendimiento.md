@@ -32,6 +32,8 @@ node scripts/measure-performance.mjs --json resultados.json
 node scripts/measure-performance.mjs --file otra-copia.html
 ```
 
+La variante `--file` debe apuntar a un HTML que tenga `styles.css` y la carpeta `js/` junto a él, porque la página carga esos recursos con rutas relativas.
+
 ## Comparativa
 
 Variantes comparadas:

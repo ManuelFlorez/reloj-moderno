@@ -26,7 +26,7 @@ Una experiencia visual interactiva de reloj con una estética futurista, mecáni
 ## Requisitos
 
 - Un navegador moderno con soporte para SVG, Canvas, CSS 3D y JavaScript.
-- Funciona completamente sin conexión: la fuente Inter va incrustada en `index.html` (sin peticiones externas ni archivos adicionales en tiempo de ejecución).
+- Funciona completamente sin conexión: la fuente Inter va incrustada en `styles.css` y la aplicación solo carga archivos estáticos locales (sin peticiones externas ni dependencias de ejecución).
 
 ## Uso
 
@@ -52,7 +52,13 @@ Las preferencias de estos controles se guardan en `localStorage` cuando el naveg
 
 ## Desarrollo y pruebas
 
-Las herramientas de desarrollo (ESLint, html-validate y Playwright) solo se necesitan para validar el proyecto; la página sigue funcionando como un único `index.html` estático, sin build ni dependencias en tiempo de ejecución.
+Las herramientas de desarrollo (ESLint, html-validate y Playwright) solo se necesitan para validar el proyecto; la página sigue siendo estática y sin build ni dependencias en tiempo de ejecución. El código se reparte en archivos clásicos para conservar la compatibilidad con `file://`:
+
+- `index.html`: estructura y marcado.
+- `styles.css`: estilos y fuente Inter incrustada.
+- `js/clock-core.js`: datos y funciones puras expuestas en `window.ClockCore`.
+- `js/bootstrap.js`: aplicación temprana de preferencias visuales antes del primer pintado.
+- `js/app.js`: DOM, canvas, estado y eventos de la interfaz.
 
 Requisitos: Node.js 20 o superior y npm.
 
@@ -64,12 +70,14 @@ npm run check
 
 | Comando | Descripción |
 | --- | --- |
-| `npm run lint` | ESLint sobre la configuración, los tests y el JavaScript incrustado en `index.html`. |
+| `npm run lint` | ESLint sobre la configuración, los tests y los scripts de `js/`. |
 | `npm run validate` | Valida `index.html` con `html-validate` (preset recomendado). |
-| `npm test` / `npm run test:e2e` | Ejecuta los tests E2E de Playwright. |
+| `npm run test:unit` | Ejecuta los tests unitarios de `js/clock-core.js` con `node:test`. |
+| `npm test` | Ejecuta los tests unitarios y después los E2E de Playwright. |
+| `npm run test:e2e` | Ejecuta solo los tests E2E de Playwright. |
 | `npm run og-image` | Regenera `og-image.png` (1200×630) capturando el reloj con Playwright. |
 | `npm run perf` | Mide FPS, frame p95 y tareas largas en ensamblaje e inclinación con CPU limitada 4×. Admite `--json <archivo>` y `--file <copia.html>` para comparar variantes. |
-| `npm run check` | Ejecuta lint, validación HTML y tests E2E en ese orden. |
+| `npm run check` | Ejecuta lint, validación HTML y tests (unitarios + E2E) en ese orden. |
 
 Los tests abren `index.html` mediante `file://` (no necesitan servidor) y comprueban que la página no realiza peticiones externas.
 
@@ -96,7 +104,7 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en
 3. Ejecuta `npm run check` (lint + validación HTML + tests).
 4. Si falla, publica el reporte de Playwright como artefacto.
 
-En los `push` a `main` (y solo después de que pasen las comprobaciones) se publican `index.html` y `og-image.png` en GitHub Pages con las acciones oficiales. La demo queda disponible en [https://manuelflorez.github.io/reloj-moderno/](https://manuelflorez.github.io/reloj-moderno/).
+En los `push` a `main` (y solo después de que pasen las comprobaciones) se publican `index.html`, `styles.css`, `js/` y `og-image.png` en GitHub Pages con las acciones oficiales. La demo queda disponible en [https://manuelflorez.github.io/reloj-moderno/](https://manuelflorez.github.io/reloj-moderno/).
 
 > **Primer despliegue:** en el repositorio hay que activar **Settings → Pages → Source: GitHub Actions**. Después de eso, cada `push` a `main` que pase el CI actualizará la demo automáticamente.
 
@@ -105,11 +113,11 @@ En los `push` a `main` (y solo después de que pasen las comprobaciones) se publ
 - HTML, CSS y JavaScript sin proceso de compilación ni dependencias externas de JavaScript.
 - SVG para la esfera y sus componentes.
 - Canvas 2D para los efectos de partículas y constelaciones.
-- Fuente Inter variable autoalojada e incrustada en `index.html` como data URI (subconjunto latin, licencia SIL OFL 1.1 en `fonts/LICENSE.txt`).
+- Fuente Inter variable autoalojada e incrustada en `styles.css` como data URI (subconjunto latin, licencia SIL OFL 1.1 en `fonts/LICENSE.txt`).
 - ESLint, html-validate y Playwright como herramientas de desarrollo (no forman parte del sitio publicado).
 
 ## Licencia
 
 El código de este proyecto se distribuye bajo la licencia [MIT](LICENSE).
 
-La fuente Inter incluida en `index.html` se rige por su propia licencia SIL Open Font License 1.1, disponible en [`fonts/LICENSE.txt`](fonts/LICENSE.txt).
+La fuente Inter incluida en `styles.css` se rige por su propia licencia SIL Open Font License 1.1, disponible en [`fonts/LICENSE.txt`](fonts/LICENSE.txt).
