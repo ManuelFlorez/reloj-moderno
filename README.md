@@ -80,6 +80,8 @@ Los atajos globales se ignoran si el panel de ajustes está abierto, si el foco 
 
 Las preferencias de estos controles (incluidos tema y formato horario) se guardan en `localStorage` cuando el navegador lo permite. Si el sistema tiene activado reducir movimiento, los controles manuales de inclinación 3D, partículas de éter y segundero fluido pueden activarse igualmente; al desactivar la preferencia del sistema se recuperan las preferencias guardadas. Si no hay ninguna guardada, los toggles parten desactivados en movimiento reducido y activados en modo normal.
 
+El botón **Restablecer preferencias** del panel de ajustes pide una segunda pulsación para confirmar (se cancela al perder el foco, cerrar el panel o tras unos segundos), borra las preferencias guardadas y vuelve a los valores por defecto sin recargar. Los cambios de tema, formato horario y toggles hechos en otra pestaña se aplican automáticamente mediante el evento `storage`. Los datos corruptos o desconocidos se ignoran y las preferencias antiguas siguen siendo válidas.
+
 ## Desarrollo y pruebas
 
 Las herramientas de desarrollo (ESLint, html-validate y Playwright) solo se necesitan para validar el proyecto; la página sigue siendo estática y sin build ni dependencias en tiempo de ejecución. El código se reparte en archivos clásicos para conservar la compatibilidad con `file://`:
@@ -87,6 +89,7 @@ Las herramientas de desarrollo (ESLint, html-validate y Playwright) solo se nece
 - `index.html`: estructura y marcado.
 - `styles.css`: estilos y fuente Inter incrustada.
 - `js/clock-core.js`: datos y funciones puras expuestas en `window.ClockCore`.
+- `js/preferences.js`: lectura, validación y escritura centralizadas de las preferencias (`window.ClockPreferences`, clave `reloj-preferencias-v1`), compartidas por `bootstrap.js` y `app.js`.
 - `js/bootstrap.js`: aplicación temprana del tema y las preferencias visuales antes del primer pintado para evitar parpadeos.
 - `js/app.js`: DOM, canvas, estado y eventos de la interfaz, incluido el registro del service worker solo en HTTP(S).
 - `manifest.webmanifest`: metadatos de la PWA e iconos instalables.
@@ -105,7 +108,7 @@ npm run check
 | --- | --- |
 | `npm run lint` | ESLint sobre la configuración, los tests y los scripts de `js/`. |
 | `npm run validate` | Valida `index.html` con `html-validate` (preset recomendado). |
-| `npm run test:unit` | Ejecuta los tests unitarios de `js/clock-core.js` con `node:test`. |
+| `npm run test:unit` | Ejecuta los tests unitarios de `js/clock-core.js` y `js/preferences.js` con `node:test`. |
 | `npm test` | Ejecuta los tests unitarios y después los E2E de Playwright. |
 | `npm run test:e2e` | Ejecuta solo los tests E2E de Playwright (incluye la prueba de PWA con servidor HTTP local y recarga sin conexión). |
 | `npm run og-image` | Regenera `og-image.png` (1200×630) capturando el reloj con Playwright. |

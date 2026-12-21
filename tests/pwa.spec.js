@@ -149,6 +149,7 @@ test('manifiesto, iconos y service worker permiten recargar sin conexión', asyn
       '/index.html',
       '/styles.css',
       '/js/clock-core.js',
+      '/js/preferences.js',
       '/js/bootstrap.js',
       '/js/app.js',
       '/manifest.webmanifest',

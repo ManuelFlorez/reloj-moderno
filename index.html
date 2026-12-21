@@ -26,6 +26,7 @@
     <link rel="manifest" href="manifest.webmanifest">
     <title>Reloj Híbrido Moderno Místico 3D</title>
     <script src="js/clock-core.js"></script>
+    <script src="js/preferences.js"></script>
     <script src="js/bootstrap.js"></script>
     <!-- Hoja de estilos con la fuente Inter incrustada (SIL OFL 1.1) -->
     <link rel="stylesheet" href="styles.css">
@@ -351,6 +352,11 @@
         <button type="button" class="ctrl-btn" id="btnTheme" title="Cambiar paleta de color">
             <span id="themeLabel">Tema: Cian</span>
         </button>
+
+        <button type="button" class="ctrl-btn" id="btnResetPreferences" title="Restaurar los valores por defecto de todas las preferencias">
+            <span>Restablecer preferencias</span>
+        </button>
+        <p class="settings-note" id="preferencesStatus" role="status"></p>
 
         <p class="settings-note" id="shortcutsNote">Atajos: R reconstruir · L lume · F pantalla completa · Espacio inclinación 3D</p>
         <p class="settings-note" id="reducedMotionNote" hidden>Movimiento reducido activo: engranajes, volante y fase lunar siguen pausados.</p>

@@ -1,6 +1,6 @@
 // Service worker clásico del reloj: precache versionado y estrategia cache-first.
 const CACHE_PREFIX = 'reloj-moderno-';
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 
 // Rutas relativas a la ubicación de sw.js para funcionar en subdirectorios (GitHub Pages).
@@ -8,6 +8,7 @@ const APP_SHELL = [
     './index.html',
     './styles.css',
     './js/clock-core.js',
+    './js/preferences.js',
     './js/bootstrap.js',
     './js/app.js',
     './manifest.webmanifest',
