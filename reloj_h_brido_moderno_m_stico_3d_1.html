@@ -319,6 +319,17 @@
                 padding: 5px 9px;
             }
         }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
     </style>
 </head>
 <body>
@@ -582,11 +593,11 @@
             <span>↻ Reconstruir</span>
         </button>
 
-        <button class="ctrl-btn active-cyan" id="btnToggle3D" title="Pausar o reanudar inclinación 3D interactiva">
+        <button class="ctrl-btn active-cyan" id="btnToggle3D" title="Pausar o reanudar inclinación 3D interactiva" aria-pressed="true">
             <span id="label3D">3D: Activo</span>
         </button>
 
-        <button class="ctrl-btn active-violet" id="btnToggleEther" title="Pausar o mostrar partículas de éter">
+        <button class="ctrl-btn active-violet" id="btnToggleEther" title="Pausar o mostrar partículas de éter" aria-pressed="true">
             <span id="labelEther">Éter: Activo</span>
         </button>
 
@@ -594,15 +605,15 @@
             <span>☄ Asteroides</span>
         </button>
 
-        <button class="ctrl-btn" id="btnLume" title="Alternar modo Super-LumiNova">
+        <button class="ctrl-btn" id="btnLume" title="Alternar modo Super-LumiNova" aria-pressed="false">
             <span id="lumeLabel">Lume</span>
         </button>
 
-        <button class="ctrl-btn active-cyan" id="btnSweep" title="Alternar movimiento del segundero">
+        <button class="ctrl-btn active-cyan" id="btnSweep" title="Alternar movimiento del segundero" aria-pressed="true">
             <span id="sweepLabel">Segundero: Fluido</span>
         </button>
 
-        <button class="ctrl-btn" id="btnFullscreen" title="Pantalla completa">
+        <button class="ctrl-btn" id="btnFullscreen" title="Pantalla completa" aria-pressed="false">
             <span id="fsLabel">Pantalla completa</span>
         </button>
     </nav>
@@ -610,6 +621,7 @@
     <script>
         (function () {
             const SVG_NS = 'http://www.w3.org/2000/svg';
+            const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
             function createSvgEl(tag, attrs = {}) {
                 const el = document.createElementNS(SVG_NS, tag);
@@ -826,20 +838,40 @@
             let asteroids = [];
             let debris = [];
             let etherMotes = [];
-            let etherActive = true;
+            let etherActive = !prefersReducedMotion.matches;
             let lastTriggeredMinute = -1;
             let showerHideTimer = null;
+            let asteroidSpawnTimers = [];
+            let canvasWidth = 0;
+            let canvasHeight = 0;
+
+            function stopAsteroidShower() {
+                asteroidSpawnTimers.forEach(timer => clearTimeout(timer));
+                asteroidSpawnTimers = [];
+                asteroids = [];
+                debris = [];
+                aCtx.clearRect(0, 0, asteroidCanvas.width, asteroidCanvas.height);
+                if (showerHideTimer !== null) clearTimeout(showerHideTimer);
+                showerHideTimer = null;
+                zodiacOverlay.classList.remove('visible');
+                document.getElementById('btnAsteroids').classList.remove('active-cyan');
+            }
 
             function resizeCanvas() {
-                asteroidCanvas.width = window.innerWidth;
-                asteroidCanvas.height = window.innerHeight;
-                etherCanvas.width = window.innerWidth;
-                etherCanvas.height = window.innerHeight;
+                const width = window.innerWidth;
+                const height = window.innerHeight;
+                if (width === canvasWidth && height === canvasHeight) return;
+
+                canvasWidth = width;
+                canvasHeight = height;
+                asteroidCanvas.width = etherCanvas.width = width;
+                asteroidCanvas.height = etherCanvas.height = height;
+                if (etherMotes.length > 0) initEtherMotes();
             }
 
             function initEtherMotes() {
                 etherMotes = [];
-                const count = 42;
+                const count = Math.min(42, Math.max(12, Math.round(canvasWidth * canvasHeight / 40000)));
                 const colors = ['230, 198, 135', '0, 242, 255', '168, 85, 247'];
                 for (let i = 0; i < count; i++) {
                     etherMotes.push({
@@ -855,8 +887,8 @@
             }
 
             function updateEther(dt) {
-                eCtx.clearRect(0, 0, etherCanvas.width, etherCanvas.height);
                 if (!etherActive) return;
+                eCtx.clearRect(0, 0, etherCanvas.width, etherCanvas.height);
 
                 etherMotes.forEach(m => {
                     m.x += m.vx * dt;
@@ -877,7 +909,8 @@
             }
 
             function spawnAsteroid(delayMs) {
-                setTimeout(() => {
+                const timer = setTimeout(() => {
+                    asteroidSpawnTimers = asteroidSpawnTimers.filter(spawnTimer => spawnTimer !== timer);
                     const w = asteroidCanvas.width;
                     const h = asteroidCanvas.height;
                     const fromTop = Math.random() < 0.65;
@@ -912,7 +945,9 @@
                         rotSpeed: (Math.random() - 0.5) * 4.5,
                         palette, vertices
                     });
+                    restartClockUpdates();
                 }, delayMs);
+                asteroidSpawnTimers.push(timer);
             }
 
             function triggerAsteroidShower() {
@@ -934,11 +969,13 @@
                 showerHideTimer = setTimeout(() => {
                     zodiacOverlay.classList.remove('visible');
                     if (btn) btn.classList.remove('active-cyan');
+                    showerHideTimer = null;
                 }, 7000);
             }
 
             function updateAsteroids(dt) {
                 aCtx.clearRect(0, 0, asteroidCanvas.width, asteroidCanvas.height);
+                if (asteroids.length === 0 && debris.length === 0) return;
 
                 for (let i = asteroids.length - 1; i >= 0; i--) {
                     const a = asteroids[i];
@@ -1022,6 +1059,18 @@
                 assemblyTimers.forEach(t => clearTimeout(t));
                 assemblyTimers = [];
 
+                if (prefersReducedMotion.matches) {
+                    watchRoot.classList.remove('exploded', 'resetting-tilt');
+                    watchRoot.style.setProperty('--tilt-x', '0deg');
+                    watchRoot.style.setProperty('--tilt-y', '0deg');
+                    layerOrder.forEach(name => {
+                        const el = watchRoot.querySelector(`[data-layer="${name}"]`);
+                        if (el) el.style.transitionDelay = '0ms';
+                    });
+                    document.getElementById('sapphireSheen').classList.remove('sapphire-sheen-anim');
+                    return;
+                }
+
                 watchRoot.style.setProperty('--tilt-x', '16deg');
                 watchRoot.style.setProperty('--tilt-y', '-14deg');
                 watchRoot.classList.add('resetting-tilt', 'exploded');
@@ -1058,7 +1107,7 @@
             }
 
             // 9. Parallax 3D interactivo con mouse / touch
-            let is3DActive = true;
+            let is3DActive = !prefersReducedMotion.matches;
 
             function handleTilt(clientX, clientY) {
                 if (!is3DActive) return;
@@ -1079,7 +1128,7 @@
             });
 
             // 10. Bucle principal del reloj
-            let sweepMode = true;
+            let sweepMode = !prefersReducedMotion.matches;
             const hourEl = document.getElementById('hourHand');
             const minuteEl = document.getElementById('minuteHand');
             const secondEl = document.getElementById('secondHand');
@@ -1088,12 +1137,37 @@
             const moonRotor = document.getElementById('moonDiscRotor');
 
             let lastTime = performance.now();
+            let animationFrameId = null;
+            let reducedMotionTimer = null;
             let oscPhase = 0;
             let moonAngle = 0;
             const pad = n => String(n).padStart(2, '0');
 
+            function scheduleClockUpdate() {
+                if (document.hidden || animationFrameId !== null || reducedMotionTimer !== null) return;
+
+                if (prefersReducedMotion.matches && !sweepMode && !etherActive && asteroids.length === 0 && debris.length === 0) {
+                    reducedMotionTimer = setTimeout(() => {
+                        reducedMotionTimer = null;
+                        updateClock(performance.now());
+                    }, 1000);
+                    return;
+                }
+
+                animationFrameId = requestAnimationFrame(updateClock);
+            }
+
+            function restartClockUpdates() {
+                if (reducedMotionTimer !== null) {
+                    clearTimeout(reducedMotionTimer);
+                    reducedMotionTimer = null;
+                }
+                scheduleClockUpdate();
+            }
+
             function updateClock(nowMs) {
-                const dt = Math.min(0.1, (nowMs - lastTime) / 1000);
+                animationFrameId = null;
+                const dt = lastTime === null ? 0 : Math.min(0.1, (nowMs - lastTime) / 1000);
                 lastTime = nowMs;
 
                 const d = new Date();
@@ -1103,8 +1177,8 @@
                 const hr = d.getHours() % 12;
 
                 const secAngle = sweepMode ? (sec + ms / 1000) * 6 : sec * 6;
-                const minAngle = (min + sec / 60) * 6;
-                const hrAngle = (hr + min / 60 + sec / 3600) * 30;
+                const minAngle = (min + (prefersReducedMotion.matches ? 0 : sec / 60)) * 6;
+                const hrAngle = (hr + (prefersReducedMotion.matches ? 0 : min / 60 + sec / 3600)) * 30;
 
                 secondEl.setAttribute('transform', `rotate(${secAngle.toFixed(2)} 400 400)`);
                 minuteEl.setAttribute('transform', `rotate(${minAngle.toFixed(2)} 400 400)`);
@@ -1112,33 +1186,58 @@
                 digitalEl.textContent = `${pad(d.getHours())}:${pad(min)}:${pad(sec)}`;
 
                 // Lluvia automática de asteroides + constelación cada minuto (segundo 00)
-                if (sec === 0 && min !== lastTriggeredMinute) {
+                if (!prefersReducedMotion.matches && sec === 0 && min !== lastTriggeredMinute) {
                     lastTriggeredMinute = min;
                     triggerAsteroidShower();
                 }
 
-                gears.forEach(g => {
-                    g.angle = (g.angle + g.speed * dt) % 360;
-                    g.rotor.setAttribute('transform', `rotate(${g.angle.toFixed(2)})`);
-                });
+                if (!prefersReducedMotion.matches) {
+                    gears.forEach(g => {
+                        g.angle = (g.angle + g.speed * dt) % 360;
+                        g.rotor.setAttribute('transform', `rotate(${g.angle.toFixed(2)})`);
+                    });
 
-                oscPhase += dt * Math.PI * 2 * 4;
-                balanceRotor.setAttribute('transform', `rotate(${(Math.sin(oscPhase) * 112).toFixed(1)})`);
+                    oscPhase += dt * Math.PI * 2 * 4;
+                    balanceRotor.setAttribute('transform', `rotate(${(Math.sin(oscPhase) * 112).toFixed(1)})`);
 
-                moonAngle = (moonAngle + 3.2 * dt) % 360;
-                moonRotor.setAttribute('transform', `rotate(${moonAngle.toFixed(2)} 400 526)`);
+                    moonAngle = (moonAngle + 3.2 * dt) % 360;
+                    moonRotor.setAttribute('transform', `rotate(${moonAngle.toFixed(2)} 400 526)`);
+                }
 
                 updateAsteroids(dt);
                 updateEther(dt);
-                requestAnimationFrame(updateClock);
+                scheduleClockUpdate();
             }
 
             // Controles
             document.getElementById('btnReplay').addEventListener('click', runAssemblySequence);
 
-            document.getElementById('btnToggle3D').addEventListener('click', function () {
+            const btnToggle3D = document.getElementById('btnToggle3D');
+            const btnToggleEther = document.getElementById('btnToggleEther');
+            const btnSweep = document.getElementById('btnSweep');
+            const btnLume = document.getElementById('btnLume');
+            const btnFullscreen = document.getElementById('btnFullscreen');
+
+            function syncMotionControls() {
+                btnToggle3D.classList.toggle('active-cyan', is3DActive);
+                btnToggle3D.setAttribute('aria-pressed', String(is3DActive));
+                document.getElementById('label3D').textContent = is3DActive ? '3D: Activo' : '3D: Pausado';
+
+                btnToggleEther.classList.toggle('active-violet', etherActive);
+                btnToggleEther.setAttribute('aria-pressed', String(etherActive));
+                document.getElementById('labelEther').textContent = etherActive ? 'Éter: Activo' : 'Éter: Pausado';
+                etherCanvas.style.opacity = etherActive ? '1' : '0';
+                if (!etherActive) eCtx.clearRect(0, 0, etherCanvas.width, etherCanvas.height);
+
+                btnSweep.classList.toggle('active-cyan', sweepMode);
+                btnSweep.setAttribute('aria-pressed', String(sweepMode));
+                document.getElementById('sweepLabel').textContent = sweepMode ? 'Segundero: Fluido' : 'Segundero: Saltos';
+            }
+
+            btnToggle3D.addEventListener('click', function () {
                 is3DActive = !is3DActive;
                 this.classList.toggle('active-cyan', is3DActive);
+                this.setAttribute('aria-pressed', String(is3DActive));
                 document.getElementById('label3D').textContent = is3DActive ? '3D: Activo' : '3D: Pausado';
                 if (!is3DActive) {
                     watchRoot.classList.add('resetting-tilt');
@@ -1148,33 +1247,34 @@
                 }
             });
 
-            document.getElementById('btnToggleEther').addEventListener('click', function () {
+            btnToggleEther.addEventListener('click', function () {
                 etherActive = !etherActive;
                 this.classList.toggle('active-violet', etherActive);
+                this.setAttribute('aria-pressed', String(etherActive));
                 document.getElementById('labelEther').textContent = etherActive ? 'Éter: Activo' : 'Éter: Pausado';
                 etherCanvas.style.opacity = etherActive ? '1' : '0';
+                if (etherActive && etherMotes.length === 0) initEtherMotes();
+                if (!etherActive) eCtx.clearRect(0, 0, etherCanvas.width, etherCanvas.height);
+                restartClockUpdates();
             });
 
             document.getElementById('btnAsteroids').addEventListener('click', triggerAsteroidShower);
 
-            document.getElementById('btnLume').addEventListener('click', function () {
+            btnLume.addEventListener('click', function () {
                 const isLume = document.body.classList.toggle('lume-active');
                 this.classList.toggle('active-cyan', isLume);
+                this.setAttribute('aria-pressed', String(isLume));
             });
 
-            document.getElementById('btnSweep').addEventListener('click', function () {
+            btnSweep.addEventListener('click', function () {
                 sweepMode = !sweepMode;
                 this.classList.toggle('active-cyan', sweepMode);
+                this.setAttribute('aria-pressed', String(sweepMode));
                 document.getElementById('sweepLabel').textContent = sweepMode ? 'Segundero: Fluido' : 'Segundero: Saltos';
+                restartClockUpdates();
             });
 
-            document.getElementById('btnSweep').addEventListener('click', function () {
-                sweepMode = !sweepMode;
-                this.classList.toggle('active-cyan', sweepMode);
-                document.getElementById('sweepLabel').textContent = sweepMode ? 'Fluido' : 'Saltos';
-            });
-
-            document.getElementById('btnFullscreen').addEventListener('click', function () {
+            btnFullscreen.addEventListener('click', function () {
                 if (!document.fullscreenElement) {
                     document.documentElement.requestFullscreen().catch(() => {});
                 } else {
@@ -1183,20 +1283,47 @@
             });
 
             document.addEventListener('fullscreenchange', () => {
-                document.getElementById('fsLabel').textContent = document.fullscreenElement ? 'Salir pantalla' : 'Pantalla completa';
+                const isFullscreen = Boolean(document.fullscreenElement);
+                document.getElementById('fsLabel').textContent = isFullscreen ? 'Salir pantalla' : 'Pantalla completa';
+                btnFullscreen.setAttribute('aria-pressed', String(isFullscreen));
             });
 
+            prefersReducedMotion.addEventListener('change', () => {
+                is3DActive = !prefersReducedMotion.matches;
+                sweepMode = !prefersReducedMotion.matches;
+                etherActive = !prefersReducedMotion.matches;
+                if (prefersReducedMotion.matches) stopAsteroidShower();
+                if (etherActive && etherMotes.length === 0) initEtherMotes();
+                syncMotionControls();
+                runAssemblySequence();
+                restartClockUpdates();
+            });
+
+            syncMotionControls();
             window.addEventListener('resize', resizeCanvas);
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
+                    if (reducedMotionTimer !== null) clearTimeout(reducedMotionTimer);
+                    animationFrameId = null;
+                    reducedMotionTimer = null;
+                    lastTime = null;
+                    return;
+                }
+
+                lastTime = performance.now();
+                scheduleClockUpdate();
+            });
 
             // Arranque
             resizeCanvas();
-            initEtherMotes();
+            if (etherActive) initEtherMotes();
             buildStarfield();
             buildTorxScrews();
             buildMinuteTicks();
             buildIndices();
             buildGears();
-            requestAnimationFrame(updateClock);
+            scheduleClockUpdate();
             runAssemblySequence();
         })();
     </script>

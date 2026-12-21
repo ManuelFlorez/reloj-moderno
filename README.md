@@ -12,6 +12,8 @@ Una experiencia visual interactiva de reloj con una estética futurista, mecáni
 - Segundero con movimiento fluido o por saltos.
 - Modo de pantalla completa.
 - Diseño adaptable a pantallas pequeñas.
+- Respeta la preferencia del sistema para reducir movimiento y expone el estado de los controles a tecnologías de asistencia.
+- Reduce trabajo de animación cuando la pestaña está oculta y baja la frecuencia de actualización en modo de movimiento reducido.
 
 ## Requisitos
 
