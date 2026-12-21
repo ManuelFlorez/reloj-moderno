@@ -1,0 +1,107 @@
+# Rendimiento de canvas y filtros SVG
+
+Este documento recoge las mediciones del bloque de rendimiento de la rama `perf/movimiento-reducido-rendimiento`: optimización de dibujo en canvas (#18) y ajuste de las regiones de los filtros SVG (#16), junto con los cambios de movimiento reducido (#15) y pausa en pestaña oculta (#17).
+
+## Entorno y metodología
+
+Las mediciones se hicieron con `scripts/measure-performance.mjs` sobre `file:///.../index.html`, sin servidor ni red:
+
+- Windows 11 Pro, Intel Core i5-12500H, Node.js 26.13.0, Playwright 1.66.1 y Chromium headless 161.0.8219.4 (`HeadlessChrome/161.0.8219.4`).
+- Viewport 390×844 con `deviceScaleFactor: 2` (390×844 CSS px, 780×1688 píxeles reales).
+- Limitación de CPU 4× mediante `Emulation.setCPUThrottlingRate` de CDP.
+- Preferencia `prefers-reduced-motion: no-preference`, para medir el modo con todas las animaciones activas.
+- Tres ejecuciones secuenciales por variante para reducir el efecto de calentamiento y de carga de fondo. Las tablas muestran la mediana de las tres.
+
+El script inyecta un observador antes de cargar la página y mide dos fases:
+
+1. **Ensamblaje**: desde que termina la carga hasta que el reloj queda montado (se quitan las clases `exploded` y `assembling`). Incluye la animación 3D de entrada y el bucle de dibujo del reloj.
+2. **Inclinación**: 2,5 s de eventos `pointermove` sostenidos sobre el escenario, con el reloj ya montado y el bucle completo activo.
+
+Se registran las marcas de tiempo de `requestAnimationFrame` y las tareas largas con `PerformanceObserver` (`longtask`). A partir de ellas:
+
+- **FPS**: intervalos entre frames divididos por el tiempo total medido.
+- **p95**: percentil 95 del intervalo entre frames.
+- **Frame medio**: duración total dividida entre el número de intervalos.
+- **Tareas largas**: número, duración total y duración máxima de las entradas de más de 50 ms.
+
+Para ejecutar el mismo banco de pruebas:
+
+```bash
+npm run perf
+node scripts/measure-performance.mjs --json resultados.json
+node scripts/measure-performance.mjs --file otra-copia.html
+```
+
+## Comparativa
+
+Variantes comparadas:
+
+- **Base (`d10ed3a`)**: `main` antes de este bloque, con filtros SVG originales y creación de gradientes/cadenas de color en cada frame.
+- **Canvas (#18)**: versión final con los filtros SVG originales, para aislar el cambio de canvas.
+- **Final (#16 + #18)**: versión final de esta rama, con regiones de filtro ajustadas y sprites de canvas.
+
+### Ensamblaje
+
+| Variante | FPS (3 ejecuciones) | FPS mediana | p95 mediana | Frame medio mediano | Tareas largas (mediana) |
+| --- | --- | ---: | ---: | ---: | --- |
+| Base (`d10ed3a`) | 43,13 / 40,46 / 44,66 | 43,13 | 33,40 ms | 23,19 ms | 0 |
+| Canvas (#18) | 42,93 / 40,00 / 37,39 | 40,00 | 33,40 ms | 25,00 ms | 0 |
+| Final (#16 + #18) | 55,42 / 55,85 / 54,89 | **55,42** | 33,30 ms | **18,04 ms** | 0 |
+
+### Inclinación sostenida
+
+| Variante | FPS (3 ejecuciones) | FPS mediana | p95 mediana | Frame medio mediano | Tareas largas (mediana) |
+| --- | --- | ---: | ---: | ---: | --- |
+| Base (`d10ed3a`) | 31,97 / 31,17 / 28,82 | 31,17 | 50,00 ms | 32,08 ms | 0 (una ejecución: 7 tareas, 423 ms) |
+| Canvas (#18) | 33,55 / 31,97 / 34,12 | 33,55 | 33,40 ms | 29,80 ms | 0 |
+| Final (#16 + #18) | 36,32 / 35,30 / 37,26 | **36,32** | 33,40 ms | **27,53 ms** | 0 (una ejecución: 6 tareas, 360 ms) |
+
+### Lectura de los resultados
+
+- **Filtros SVG (#16)**: es la mejora más clara en las mediciones. Comparando la variante Canvas (mismos cambios de canvas y JavaScript, filtros antiguos) con la Final, el ensamblaje pasa de 40,00 a 55,42 FPS de mediana (+38,6 %) y el frame medio baja de 25,00 a 18,04 ms (−27,8 %). En inclinación sostenida sube de 33,55 a 36,32 FPS (+8,3 %) y el frame medio baja de 29,80 a 27,53 ms (−7,6 %).
+- **Canvas (#18)**: en inclinación sostenida la mediana sube de 31,17 a 33,55 FPS respecto a la base y el frame medio baja de 32,08 a 29,80 ms. En ensamblaje la diferencia queda dentro del ruido entre ejecuciones (40,00 frente a 43,13 FPS, con solapamiento de rangos). El objetivo principal de #18 es evitar asignaciones y creación de gradientes/cadenas de color en cada frame, no solo aumentar FPS en este escenario.
+- **Respecto a la base**: la versión final mejora el ensamblaje de 43,13 a 55,42 FPS de mediana (+28,5 %) y la inclinación de 31,17 a 36,32 FPS (+16,5 %). El frame medio baja un 22,2 % en ensamblaje y un 14,2 % en inclinación.
+- **Variabilidad**: hay ruido de planificación y recolección de basura en un entorno headless. La base tuvo una ejecución de inclinación con 7 tareas largas (423 ms en total) y la final otra con 6 tareas largas (360 ms en total); las medianas de FPS y frame medio son más representativas que una ejecución aislada. El p95 de la base en inclinación (50,00 ms) también refleja esa cola.
+
+## Qué cambió
+
+### #18: canvas con sprites y estilos precalculados
+
+- Las partículas de éter precalculan su `fillStyle` al crearse, en lugar de construir una cadena `rgba(...)` en cada frame.
+- Los asteroides usan tres paletas con sprites reutilizables: halo radial de 128×128 y estela lineal de 256×32, generados una vez al cargar la página.
+- El núcleo y los escombros usan colores precalculados; los escombros aplican su desvanecimiento con `globalAlpha` dentro de un `save()/restore()` en lugar de reconstruir un `rgba(...)` por partícula.
+- Se conservan la apariencia, la duración aproximada de 7 s de la lluvia y la limpieza de temporizadores/canvas al detenerla.
+
+### #16: regiones de filtro ajustadas al contenido
+
+Los filtros `feDropShadow` se aplicaban a cada `<svg>` de capa con regiones porcentuales muy amplias. Ahora cada filtro tiene una región ajustada al contenido real de su capa más 3σ de desenfoque y el desplazamiento de la sombra, expresada en porcentaje del viewport SVG de 800×800:
+
+| Filtro | Región anterior | Región nueva | Uso |
+| --- | --- | --- | --- |
+| `shadowDeep` | x −20 %, y −20 %, 140 % × 140 % | x −2 %, y −2 %, 104 % × 106 % | Placa base y corona |
+| `shadowLayer` (antes) | x −25 %, y −25 %, 150 % × 150 % | Separado en tres filtros por capa | Engranajes, puentes y bisel |
+| `shadowGears` | — | x 17 %, y 17 %, 66,5 % × 67 % | Tren de engranajes y fase lunar |
+| `shadowBridges` | — | x 17,5 %, y 23 %, 65,5 % × 32,5 % | Puentes y volante |
+| `shadowBezel` | — | x 5 %, y 5 %, 90,5 % × 91 % | Bisel, tornillos e índices |
+| `shadowHands` | x −30 %, y −30 %, 160 % × 160 % | x 18,5 %, y 18,5 %, 63,75 % × 64,5 % | Manecillas |
+| `softGlow` | x −40 %, y −40 %, 180 % × 180 % | Sin cambios | Destellos pequeños de luna y segundero |
+
+La reducción evita rasterizar márgenes invisibles del filtro en cada repintado. `softGlow` se mantiene porque se aplica a elementos pequeños y su región ya es reducida.
+
+### Alternativas descartadas
+
+- Se probó aplicar `filter: drop-shadow(...)` por CSS sobre `.watch-layer` con unidades relativas al tamaño del reloj. El resultado visual cambiaba de forma apreciable y las mediciones no fueron consistentes (incluyendo ejecuciones con más tareas largas), así que se descartó.
+- Se probó mover el filtro a un `<g>` interno en lugar de aplicarlo al `<svg>` de la capa; tampoco se conservó porque complicaba las regiones y no aportaba una ventaja estable frente a la versión final.
+
+## Verificación visual
+
+Se compararon capturas con el reloj en movimiento reducido y la hora congelada a las 12:34:57 mediante el reloj de Playwright, en escritorio (1280×720), móvil (390×844) y modo Lume, entre la variante con filtros antiguos y la final:
+
+- Las diferencias quedaron localizadas dentro del reloj (sin recortes en los bordes de las sombras ni cambios en el fondo o los controles).
+- El porcentaje de píxeles con alguna diferencia fue 5,84 % en escritorio, 9,49 % en móvil y 0,68 % en Lume; la diferencia media por canal en esos píxeles fue 2,53, 2,40 y 1,26 sobre 255, respectivamente. Corresponden a variaciones finas de rasterizado/antialias de las sombras, no a sombras ausentes o cortadas.
+
+## Limitaciones
+
+- Las cifras son de Chromium headless con CPU limitada 4× en un equipo concreto; no sustituyen mediciones en GPU real, Safari/Firefox o dispositivos móviles físicos. Sirven para comparar variantes en el mismo entorno.
+- El banco de pruebas usa tres ejecuciones por variante; diferencias pequeñas deben interpretarse con cautela por la variabilidad de las tareas largas y del planificador.
+- La fase de ensamblaje incluye trabajo de JavaScript y repintados SVG; la de inclinación es una carga sostenida de transformaciones 3D y canvas. Los filtros afectan sobre todo a la primera y de forma más moderada a la segunda.

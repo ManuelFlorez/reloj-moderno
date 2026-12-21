@@ -19,8 +19,9 @@ Una experiencia visual interactiva de reloj con una estética futurista, mecáni
 - Modo de pantalla completa.
 - Diseño adaptable a pantallas pequeñas.
 - Respeta la preferencia del sistema para reducir movimiento y expone el estado de los controles a tecnologías de asistencia.
-- Reduce trabajo de animación cuando la pestaña está oculta y baja la frecuencia de actualización en modo de movimiento reducido.
-- Canvas adaptados a pantallas de alta densidad (HiDPI), sin dependencias externas de JavaScript ni peticiones de red.
+- Con movimiento reducido, los engranajes, el volante, la fase lunar y las animaciones CSS ambientales permanecen pausados; los toggles manuales de 3D, éter y segundero siguen disponibles y la lluvia automática se deshabilita sin borrar la preferencia guardada.
+- Al ocultar la pestaña pausa las animaciones CSS, cancela frames y temporizadores, asienta el ensamblaje, detiene la lluvia de asteroides y reinicia la inclinación; al volver, reanuda el reloj.
+- Canvas adaptados a pantallas de alta densidad (HiDPI), con sprites reutilizables para halo, estela y escombros, sin dependencias externas de JavaScript ni peticiones de red.
 
 ## Requisitos
 
@@ -44,10 +45,10 @@ La barra inferior muestra el reloj digital y las acciones principales. El resto 
 | Partículas de éter | Muestra u oculta las partículas flotantes. |
 | Segundero fluido | Alterna entre movimiento fluido (pulsado) y por saltos. |
 | Lume | Alterna el modo luminoso de la esfera. |
-| Lluvia automática | Activa o desactiva la lluvia de asteroides al inicio de cada minuto. |
+| Lluvia automática | Activa o desactiva la lluvia de asteroides al inicio de cada minuto (deshabilitada con movimiento reducido). |
 | Pantalla completa | Activa o sale del modo de pantalla completa. |
 
-Las preferencias de estos controles se guardan en `localStorage` cuando el navegador lo permite.
+Las preferencias de estos controles se guardan en `localStorage` cuando el navegador lo permite. Si el sistema tiene activado reducir movimiento, los controles manuales de inclinación 3D, partículas de éter y segundero fluido pueden activarse igualmente; al desactivar la preferencia del sistema se recuperan las preferencias guardadas. Si no hay ninguna guardada, los toggles parten desactivados en movimiento reducido y activados en modo normal.
 
 ## Desarrollo y pruebas
 
@@ -67,9 +68,12 @@ npm run check
 | `npm run validate` | Valida `index.html` con `html-validate` (preset recomendado). |
 | `npm test` / `npm run test:e2e` | Ejecuta los tests E2E de Playwright. |
 | `npm run og-image` | Regenera `og-image.png` (1200×630) capturando el reloj con Playwright. |
+| `npm run perf` | Mide FPS, frame p95 y tareas largas en ensamblaje e inclinación con CPU limitada 4×. Admite `--json <archivo>` y `--file <copia.html>` para comparar variantes. |
 | `npm run check` | Ejecuta lint, validación HTML y tests E2E en ese orden. |
 
 Los tests abren `index.html` mediante `file://` (no necesitan servidor) y comprueban que la página no realiza peticiones externas.
+
+La metodología y los resultados de las optimizaciones de canvas y filtros SVG están en [`docs/rendimiento.md`](docs/rendimiento.md).
 
 Si no se puede descargar Chromium de Playwright, se puede verificar localmente con un navegador del sistema sin cambiar la configuración de CI:
 
