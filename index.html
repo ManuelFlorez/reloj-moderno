@@ -6,6 +6,21 @@
     <meta name="description" content="Reloj híbrido analógico y digital con esfera mecánica 3D, engranajes animados, fase lunar y efectos espaciales.">
     <meta name="theme-color" content="#030408">
     <meta name="color-scheme" content="dark">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="es_ES">
+    <meta property="og:site_name" content="Reloj Híbrido Moderno Místico 3D">
+    <meta property="og:title" content="Reloj Híbrido Moderno Místico 3D">
+    <meta property="og:description" content="Reloj híbrido analógico y digital con esfera mecánica 3D, engranajes animados, fase lunar y efectos espaciales.">
+    <meta property="og:url" content="https://manuelflorez.github.io/reloj-moderno/">
+    <meta property="og:image" content="https://manuelflorez.github.io/reloj-moderno/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Reloj híbrido analógico y digital con esfera mecánica 3D en tonos cian y violeta">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Reloj Híbrido Moderno Místico 3D">
+    <meta name="twitter:description" content="Reloj híbrido analógico y digital con esfera mecánica 3D, engranajes animados, fase lunar y efectos espaciales.">
+    <meta name="twitter:image" content="https://manuelflorez.github.io/reloj-moderno/og-image.png">
+    <meta name="twitter:image:alt" content="Reloj híbrido analógico y digital con esfera mecánica 3D en tonos cian y violeta">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23030408' stroke='%2300f2ff' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23a855f7'/%3E%3Cpath d='M32 32V16M32 32l10 7' stroke='%23e2e8f0' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
     <title>Reloj Híbrido Moderno Místico 3D</title>
     <!-- Fuente Inter autoalojada e incrustada (subconjunto latin variable, SIL OFL 1.1) -->
@@ -277,10 +292,10 @@
             gap: 8px;
             padding: 8px 14px;
             border-radius: 9999px;
-            background: rgba(10, 13, 22, 0.78);
+            /* Fondo opaco por defecto: fallback sin backdrop-filter y base para móvil */
+            background: rgba(10, 13, 22, 0.94);
             border: 1px solid rgba(148, 163, 184, 0.22);
             box-shadow: 0 18px 40px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(14px);
             max-width: 96vw;
         }
 
@@ -297,10 +312,10 @@
             width: min(92vw, 380px);
             padding: 12px;
             border-radius: 20px;
-            background: rgba(10, 13, 22, 0.92);
+            /* Fondo opaco por defecto: fallback sin backdrop-filter y base para móvil */
+            background: rgba(10, 13, 22, 0.97);
             border: 1px solid rgba(148, 163, 184, 0.22);
             box-shadow: 0 18px 40px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(14px);
             animation: settingsIn 0.18s ease-out;
         }
 
@@ -311,6 +326,36 @@
         .settings-panel .ctrl-btn {
             width: 100%;
             justify-content: center;
+        }
+
+        /* Mejora progresiva: blur solo si hay soporte y en pantallas anchas.
+           En móvil o sin soporte se mantiene el fondo opaco para ahorrar GPU. */
+        @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+            @media (min-width: 641px) {
+                .control-bar {
+                    background: rgba(10, 13, 22, 0.78);
+                    -webkit-backdrop-filter: blur(14px);
+                    backdrop-filter: blur(14px);
+                }
+                .settings-panel {
+                    background: rgba(10, 13, 22, 0.92);
+                    -webkit-backdrop-filter: blur(14px);
+                    backdrop-filter: blur(14px);
+                }
+            }
+        }
+
+        @media (prefers-reduced-transparency: reduce) {
+            .control-bar {
+                background: rgba(10, 13, 22, 0.94);
+                -webkit-backdrop-filter: none;
+                backdrop-filter: none;
+            }
+            .settings-panel {
+                background: rgba(10, 13, 22, 0.97);
+                -webkit-backdrop-filter: none;
+                backdrop-filter: none;
+            }
         }
 
         @keyframes settingsIn {
@@ -475,10 +520,12 @@
     <div class="vignette" aria-hidden="true"></div>
 
     <!-- Overlay de Constelación Zodiacal (Esquina superior derecha, visible solo durante lluvia de asteroides) -->
-    <aside class="zodiac-overlay" id="zodiacOverlay">
+    <aside class="zodiac-overlay" id="zodiacOverlay" aria-hidden="true">
         <canvas id="constellationCanvas" width="190" height="150" aria-hidden="true"></canvas>
         <div class="zodiac-name" id="zodiacName">ARIES</div>
     </aside>
+    <!-- Región persistente para anunciar la constelación solo en disparos manuales -->
+    <div class="sr-only" id="constellationStatus" role="status" aria-live="polite" aria-atomic="true"></div>
 
     <!-- Escenario principal 3D -->
     <main class="perspective-stage" id="stage">
@@ -955,10 +1002,25 @@
             let zodiacIdx = -1;
             const zodiacOverlay = document.getElementById('zodiacOverlay');
             const zodiacNameEl = document.getElementById('zodiacName');
+            const constellationStatus = document.getElementById('constellationStatus');
             const cCanvas = document.getElementById('constellationCanvas');
             const cCtx = cCanvas.getContext('2d');
             const CONSTELLATION_W = 190;
             const CONSTELLATION_H = 150;
+            let constellationAnnounceTimer = null;
+
+            // Región role="status" persistente: se limpia y se rellena en un tick
+            // posterior para que el lector de pantalla detecte el cambio.
+            function announceConstellation(name) {
+                if (constellationAnnounceTimer !== null) {
+                    clearTimeout(constellationAnnounceTimer);
+                }
+                constellationStatus.textContent = '';
+                constellationAnnounceTimer = setTimeout(() => {
+                    constellationAnnounceTimer = null;
+                    constellationStatus.textContent = `Constelación ${name} activada`;
+                }, 60);
+            }
 
             function configureConstellationCanvas() {
                 cCanvas.width = Math.round(CONSTELLATION_W * canvasDpr);
@@ -1153,13 +1215,15 @@
                 // Evitar oleadas solapadas: cancelar los envíos pendientes de la anterior
                 clearAsteroidSpawnTimers();
 
-                // Anunciar a lectores de pantalla solo cuando el usuario lo pide
-                zodiacOverlay.setAttribute('aria-live', manual ? 'polite' : 'off');
-
                 // Rotar secuencialmente a la siguiente constelación zodiacal
                 zodiacIdx = (zodiacIdx + 1) % ZODIAC_CONSTELLATIONS.length;
-                drawConstellation(ZODIAC_CONSTELLATIONS[zodiacIdx]);
+                const sign = ZODIAC_CONSTELLATIONS[zodiacIdx];
+                drawConstellation(sign);
                 zodiacOverlay.classList.add('visible');
+
+                // Anunciar a lectores de pantalla solo cuando el usuario lo pide;
+                // los disparos automáticos no tocan la región de estado.
+                if (manual) announceConstellation(sign.name);
 
                 const btn = document.getElementById('btnAsteroids');
                 if (btn) btn.classList.add('active-cyan');
@@ -1316,6 +1380,7 @@
             }
 
             // 9. Parallax 3D interactivo con mouse / touch (pointer events + rAF)
+            const stage = document.getElementById('stage');
             let is3DActive = getStoredBool('is3DActive', !prefersReducedMotion.matches);
             let tiltRafId = null;
             let pendingTilt = null;
@@ -1344,8 +1409,10 @@
 
             function applyTilt(clientX, clientY) {
                 if (!is3DActive || isAssembling) return;
-                const nx = (clientX / window.innerWidth) * 2 - 1;
-                const ny = (clientY / window.innerHeight) * 2 - 1;
+                const rect = stage.getBoundingClientRect();
+                if (!rect.width || !rect.height) return;
+                const nx = Math.max(-1, Math.min(1, ((clientX - rect.left) / rect.width) * 2 - 1));
+                const ny = Math.max(-1, Math.min(1, ((clientY - rect.top) / rect.height) * 2 - 1));
                 const maxTilt = 15;
                 watchRoot.style.setProperty('--tilt-x', `${(-ny * maxTilt).toFixed(2)}deg`);
                 watchRoot.style.setProperty('--tilt-y', `${(nx * maxTilt).toFixed(2)}deg`);
@@ -1368,10 +1435,15 @@
                 });
             }
 
-            window.addEventListener('pointermove', e => {
+            stage.addEventListener('pointermove', e => {
                 // En táctil solo seguimos el dedo principal para evitar saltos con varios dedos
                 if (e.pointerType !== 'mouse' && !e.isPrimary) return;
                 handleTilt(e.clientX, e.clientY);
+            }, { passive: true });
+            // El ratón solo inclina mientras está sobre el escenario; al salir
+            // hacia la barra, el panel de ajustes o el fondo, vuelve suavemente.
+            stage.addEventListener('pointerleave', e => {
+                if (e.pointerType === 'mouse') resetTilt(true);
             }, { passive: true });
             window.addEventListener('pointerup', e => {
                 if (e.pointerType !== 'mouse') resetTilt(true);

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { openClock, canvasHasVisiblePixels } from './helpers.js';
 
@@ -29,6 +30,194 @@ test('la página carga sin errores y muestra el reloj analógico y el digital', 
   expect(await page.evaluate(() => document.fonts.check('16px Inter'))).toBe(true);
 
   await page.waitForTimeout(300);
+  expect(errors).toEqual([]);
+});
+
+test('incluye licencia MIT, metadatos sociales e imagen de vista previa 1200x630', async ({ page }) => {
+  const errors = await openClock(page);
+
+  const license = readFileSync(new URL('../LICENSE', import.meta.url), 'utf8');
+  expect(license).toContain('MIT License');
+  expect(license).toContain('Copyright (c) 2026 Manuel Florez');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  expect(readme).toContain('[MIT](LICENSE)');
+
+  const baseUrl = 'https://manuelflorez.github.io/reloj-moderno/';
+  const meta = (selector) => page.locator(selector).getAttribute('content');
+
+  await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'website');
+  expect(await meta('meta[property="og:title"]')).toMatch(/Reloj Híbrido Moderno Místico 3D/);
+  expect(await meta('meta[property="og:description"]')).toMatch(/\S/);
+  expect(await meta('meta[property="og:url"]')).toBe(baseUrl);
+  expect(await meta('meta[property="og:image"]')).toBe(`${baseUrl}og-image.png`);
+  expect(await meta('meta[property="og:image:width"]')).toBe('1200');
+  expect(await meta('meta[property="og:image:height"]')).toBe('630');
+  expect(await meta('meta[property="og:image:alt"]')).toMatch(/\S/);
+  expect(await meta('meta[name="twitter:card"]')).toBe('summary_large_image');
+  expect(await meta('meta[name="twitter:image"]')).toBe(`${baseUrl}og-image.png`);
+
+  const png = readFileSync(new URL('../og-image.png', import.meta.url));
+  expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+  expect(png.readUInt32BE(16)).toBe(1200);
+  expect(png.readUInt32BE(20)).toBe(630);
+
+  const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  expect(workflow).toContain('cp index.html og-image.png _site/');
+
+  expect(errors).toEqual([]);
+});
+
+test('la barra y el panel usan fondo opaco sin blur en móvil y blur progresivo en escritorio', async ({ page }) => {
+  const errors = await openClock(page);
+  await page.locator('#btnSettings').click();
+
+  const readPanelStyles = () => page.evaluate(() => {
+    const read = (selector) => {
+      const style = getComputedStyle(document.querySelector(selector));
+      return { background: style.backgroundColor, backdrop: style.backdropFilter };
+    };
+    return { bar: read('.control-bar'), panel: read('.settings-panel') };
+  });
+
+  const desktop = await readPanelStyles();
+  expect(desktop.bar).toEqual({ background: 'rgba(10, 13, 22, 0.78)', backdrop: 'blur(14px)' });
+  expect(desktop.panel).toEqual({ background: 'rgba(10, 13, 22, 0.92)', backdrop: 'blur(14px)' });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await readPanelStyles()).bar.backdrop).toBe('none');
+  const mobile = await readPanelStyles();
+  expect(mobile.bar).toEqual({ background: 'rgba(10, 13, 22, 0.94)', backdrop: 'none' });
+  expect(mobile.panel).toEqual({ background: 'rgba(10, 13, 22, 0.97)', backdrop: 'none' });
+
+  // En escritorio, prefers-reduced-transparency también desactiva el blur.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(async () => (await readPanelStyles()).bar.backdrop).toBe('blur(14px)');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+  });
+  await expect.poll(async () => (await readPanelStyles()).bar.backdrop).toBe('none');
+  const reducedTransparency = await readPanelStyles();
+  expect(reducedTransparency.bar.background).toBe('rgba(10, 13, 22, 0.94)');
+  expect(reducedTransparency.panel.background).toBe('rgba(10, 13, 22, 0.97)');
+
+  expect(errors).toEqual([]);
+});
+
+test('el tilt solo se activa dentro del escenario y se reinicia al salir', async ({ page }) => {
+  const errors = await openClock(page);
+  const watchRoot = page.locator('#watchRoot');
+
+  // Esperar a que termine el ensamblaje inicial.
+  await expect(watchRoot).not.toHaveClass(/assembling/, { timeout: 6_000 });
+  await expect(watchRoot).not.toHaveClass(/exploded/);
+
+  const readTilt = () => page.evaluate(() => {
+    const style = document.getElementById('watchRoot').style;
+    return {
+      x: style.getPropertyValue('--tilt-x'),
+      y: style.getPropertyValue('--tilt-y'),
+    };
+  });
+
+  const stageBox = await page.locator('#stage').boundingBox();
+  await page.mouse.move(
+    stageBox.x + stageBox.width * 0.8,
+    stageBox.y + stageBox.height * 0.25,
+  );
+  await expect.poll(async () => (await readTilt()).y).not.toBe('0deg');
+  await expect.poll(async () => (await readTilt()).x).not.toBe('0deg');
+
+  // Mover el ratón sobre la barra de controles reinicia el tilt suavemente.
+  const barBox = await page.locator('.control-bar').boundingBox();
+  await page.mouse.move(barBox.x + barBox.width / 2, barBox.y + barBox.height / 2);
+  await expect.poll(async () => (await readTilt()).x).toBe('0deg');
+  await expect.poll(async () => (await readTilt()).y).toBe('0deg');
+
+  // El panel de ajustes tampoco inclina el reloj.
+  await page.locator('#btnSettings').click();
+  await expect(page.locator('#settingsPanel')).toBeVisible();
+  await page.mouse.move(
+    stageBox.x + stageBox.width * 0.15,
+    stageBox.y + stageBox.height * 0.2,
+  );
+  await expect.poll(async () => (await readTilt()).y).not.toBe('0deg');
+
+  const panelBox = await page.locator('#settingsPanel').boundingBox();
+  await page.mouse.move(panelBox.x + panelBox.width / 2, panelBox.y + panelBox.height / 2);
+  await expect.poll(async () => (await readTilt()).x).toBe('0deg');
+  await expect.poll(async () => (await readTilt()).y).toBe('0deg');
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#settingsPanel')).toBeHidden();
+
+  // El gesto táctil principal sobre el escenario sigue funcionando y se reinicia al soltar.
+  await page.evaluate(() => {
+    const stage = document.getElementById('stage');
+    const rect = stage.getBoundingClientRect();
+    stage.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: rect.left + rect.width * 0.85,
+      clientY: rect.top + rect.height * 0.2,
+    }));
+  });
+  await expect.poll(async () => (await readTilt()).y).not.toBe('0deg');
+
+  await page.evaluate(() => {
+    window.dispatchEvent(new PointerEvent('pointerup', {
+      pointerType: 'touch',
+      isPrimary: true,
+    }));
+  });
+  await expect.poll(async () => (await readTilt()).x).toBe('0deg');
+  await expect.poll(async () => (await readTilt()).y).toBe('0deg');
+
+  expect(errors).toEqual([]);
+});
+
+test('anuncia la constelación con una región role=status solo en disparos manuales', async ({ page }) => {
+  const errors = await openClock(page);
+  const status = page.locator('#constellationStatus');
+
+  await expect(status).toHaveAttribute('role', 'status');
+  await expect(status).toHaveAttribute('aria-live', 'polite');
+  await expect(status).toHaveAttribute('aria-atomic', 'true');
+  await expect(status).toHaveText('');
+  await expect(page.locator('#zodiacOverlay')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('#zodiacOverlay')).not.toHaveAttribute('aria-live', /.*/);
+
+  await page.locator('#btnAsteroids').click();
+  await expect(page.locator('#zodiacName')).toHaveText('ARIES');
+  await expect(status).toHaveText('Constelación ARIES activada');
+
+  await page.locator('#btnAsteroids').click();
+  await expect(page.locator('#zodiacName')).toHaveText('TAURO');
+  await expect(status).toHaveText('Constelación TAURO activada');
+
+  expect(errors).toEqual([]);
+});
+
+test('el disparo automático de cada minuto no modifica la región de estado', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T12:00:57') });
+  const errors = await openClock(page);
+  const status = page.locator('#constellationStatus');
+
+  await page.clock.runFor(100);
+  await expect(status).toHaveText('');
+
+  await page.locator('#btnAsteroids').click();
+  await page.clock.runFor(100);
+  await expect(page.locator('#zodiacName')).toHaveText('ARIES');
+  await expect(status).toHaveText('Constelación ARIES activada');
+
+  // Al llegar al segundo 00 del siguiente minuto se dispara la lluvia automática,
+  // que rota la constelación visual pero no toca el anuncio manual.
+  await page.clock.runFor(4_000);
+  await expect(page.locator('#zodiacName')).toHaveText('TAURO');
+  await expect(status).toHaveText('Constelación ARIES activada');
+
   expect(errors).toEqual([]);
 });
 
