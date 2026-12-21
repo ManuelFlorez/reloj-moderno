@@ -24,6 +24,11 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      # Falla rápido si index.html, el manifiesto, APP_SHELL de sw.js y el `cp` de
+      # "Preparar el sitio estático" (más abajo) dejan de estar sincronizados.
+      - name: Verificar coherencia de assets
+        run: npm run check:assets
+
       - name: Instalar Chromium de Playwright
         run: npx playwright install --with-deps chromium
 
@@ -60,6 +65,8 @@ jobs:
 
       - name: Preparar el sitio estático
         run: |
+          # Al añadir un asset nuevo: referenciarlo, añadirlo a APP_SHELL en sw.js
+          # (y subir CACHE_VERSION) y añadirlo a esta lista. `npm run check:assets` lo verifica.
           mkdir -p _site
           cp -r index.html styles.css js icons manifest.webmanifest sw.js og-image.png _site/
 

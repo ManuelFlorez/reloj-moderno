@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
+import { analyzeAssets } from '../scripts/check-assets.mjs';
 import { openClock, canvasHasVisiblePixels } from './helpers.js';
 
 // Los tests de movimiento normal fijan la preferencia para que el resultado
@@ -73,8 +74,11 @@ test('incluye licencia MIT, metadatos sociales e imagen de vista previa 1200x630
   expect(png.readUInt32BE(16)).toBe(1200);
   expect(png.readUInt32BE(20)).toBe(630);
 
-  const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  expect(workflow).toContain('cp -r index.html styles.css js icons manifest.webmanifest sw.js og-image.png _site/');
+  // El workflow de Pages debe publicar la imagen social y el resto de assets coherentes.
+  const { errors: assetErrors, assets } = analyzeAssets();
+  expect(assetErrors).toEqual([]);
+  expect(assets.metaImages).toContain('og-image.png');
+  expect(assets.published).toContain('og-image.png');
 
   expect(errors).toEqual([]);
 });
