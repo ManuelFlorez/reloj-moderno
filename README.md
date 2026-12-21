@@ -11,17 +11,20 @@ Una experiencia visual interactiva de reloj con una estética futurista, mecáni
 - Inclinación interactiva con mouse y pantalla táctil.
 - Animación de ensamblaje del reloj, reproducible desde los controles.
 - Modo Lume, partículas de éter y lluvia de asteroides con constelaciones zodiacales.
+- Panel de ajustes plegable y accesible para los controles secundarios.
 - Segundero con movimiento fluido o por saltos.
+- Lluvia automática de asteroides cada minuto, desactivable desde ajustes.
+- Preferencias de los controles persistidas en `localStorage`.
 - Modo de pantalla completa.
 - Diseño adaptable a pantallas pequeñas.
 - Respeta la preferencia del sistema para reducir movimiento y expone el estado de los controles a tecnologías de asistencia.
 - Reduce trabajo de animación cuando la pestaña está oculta y baja la frecuencia de actualización en modo de movimiento reducido.
-- Canvas adaptados a pantallas de alta densidad (HiDPI), sin dependencias externas de JavaScript.
+- Canvas adaptados a pantallas de alta densidad (HiDPI), sin dependencias externas de JavaScript ni peticiones de red.
 
 ## Requisitos
 
 - Un navegador moderno con soporte para SVG, Canvas, CSS 3D y JavaScript.
-- Funciona sin conexión. La fuente Inter se carga desde Google Fonts cuando hay Internet; sin conexión se usa la fuente del sistema como alternativa.
+- Funciona completamente sin conexión: la fuente Inter va incrustada en `index.html` (sin peticiones externas ni archivos adicionales en tiempo de ejecución).
 
 ## Uso
 
@@ -29,17 +32,21 @@ Abre `index.html` directamente en un navegador. No se requiere instalación ni s
 
 ### Controles
 
+La barra inferior muestra el reloj digital y las acciones principales. El resto de controles están en el panel **Ajustes** (botón ⚙), que se cierra con `Escape` o pulsando fuera.
+
 | Control | Función |
 | --- | --- |
 | Repetir animación | Vuelve a ejecutar el ensamblaje 3D del reloj. |
-| 3D | Activa o pausa la inclinación interactiva. |
-| Éter | Muestra u oculta las partículas flotantes. |
 | Asteroides | Inicia una lluvia de asteroides y muestra una constelación zodiacal. |
+| Ajustes | Abre o cierra el panel de controles secundarios. |
+| Inclinación 3D | Activa o pausa la inclinación interactiva. |
+| Partículas de éter | Muestra u oculta las partículas flotantes. |
+| Segundero fluido | Alterna entre movimiento fluido (pulsado) y por saltos. |
 | Lume | Alterna el modo luminoso de la esfera. |
-| Segundero | Alterna entre movimiento fluido y por saltos. |
+| Lluvia automática | Activa o desactiva la lluvia de asteroides al inicio de cada minuto. |
 | Pantalla completa | Activa o sale del modo de pantalla completa. |
 
-La lluvia de asteroides también se activa automáticamente al inicio de cada minuto.
+Las preferencias de estos controles se guardan en `localStorage` cuando el navegador lo permite.
 
 ## Desarrollo y pruebas
 
@@ -60,7 +67,7 @@ npm run check
 | `npm test` / `npm run test:e2e` | Ejecuta los tests E2E de Playwright. |
 | `npm run check` | Ejecuta lint, validación HTML y tests E2E en ese orden. |
 
-Los tests abren `index.html` mediante `file://` (no necesitan servidor) y neutralizan la petición a Google Fonts para no depender de la red.
+Los tests abren `index.html` mediante `file://` (no necesitan servidor) y comprueban que la página no realiza peticiones externas.
 
 Si no se puede descargar Chromium de Playwright, se puede verificar localmente con un navegador del sistema sin cambiar la configuración de CI:
 
@@ -92,5 +99,5 @@ En los `push` a `main` (y solo después de que pasen las comprobaciones) se publ
 - HTML, CSS y JavaScript sin proceso de compilación ni dependencias externas de JavaScript.
 - SVG para la esfera y sus componentes.
 - Canvas 2D para los efectos de partículas y constelaciones.
-- Fuente Inter cargada desde Google Fonts (con fallback del sistema).
+- Fuente Inter variable autoalojada e incrustada en `index.html` como data URI (subconjunto latin, licencia SIL OFL 1.1 en `fonts/LICENSE.txt`).
 - ESLint, html-validate y Playwright como herramientas de desarrollo (no forman parte del sitio publicado).
