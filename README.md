@@ -93,6 +93,7 @@ Las herramientas de desarrollo (ESLint, html-validate y Playwright) solo se nece
 - `js/bootstrap.js`: aplicación temprana del tema y las preferencias visuales antes del primer pintado para evitar parpadeos.
 - `js/app.js`: DOM, canvas, estado y eventos de la interfaz, incluido el registro del service worker solo en HTTP(S).
 - `manifest.webmanifest`: metadatos de la PWA e iconos instalables.
+- `scripts/check-assets.mjs`: comprobación de coherencia de assets (referencias, precaché y publicación).
 - `sw.js`: service worker clásico con precaché versionado, estrategia cache-first, respaldo de navegación a `index.html` y limpieza de cachés antiguas.
 - `icons/`: iconos locales (`favicon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` y `apple-touch-icon.png`).
 
@@ -108,6 +109,7 @@ npm run check
 | --- | --- |
 | `npm run lint` | ESLint sobre la configuración, los tests y los scripts de `js/`. |
 | `npm run validate` | Valida `index.html` con `html-validate` (preset recomendado). |
+| `npm run check:assets` | Verifica que los assets de `index.html`, `styles.css`, `manifest.webmanifest`, `APP_SHELL` de `sw.js` y el `cp ... _site/` del workflow existan y sean coherentes. Forma parte de `npm run check` y se ejecuta también en CI. |
 | `npm run test:unit` | Ejecuta los tests unitarios de `js/clock-core.js` y `js/preferences.js` con `node:test`. |
 | `npm test` | Ejecuta los tests unitarios y después los E2E de Playwright. |
 | `npm run test:e2e` | Ejecuta solo los tests E2E de Playwright (incluye la prueba de PWA con servidor HTTP local y recarga sin conexión). |
@@ -136,9 +138,12 @@ En CI se usa siempre el Chromium instalado por Playwright.
 El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en cada `push` y `pull_request`:
 
 1. Instala las dependencias con `npm ci`.
-2. Instala Chromium con `npx playwright install --with-deps chromium`.
-3. Ejecuta `npm run check` (lint + validación HTML + tests).
-4. Si falla, publica el reporte de Playwright como artefacto.
+2. Ejecuta `npm run check:assets` para fallar rápido si los assets están desincronizados.
+3. Instala Chromium con `npx playwright install --with-deps chromium`.
+4. Ejecuta `npm run check` (lint + validación HTML + coherencia de assets + tests).
+5. Si falla, publica el reporte de Playwright como artefacto.
+
+**Flujo al añadir un asset nuevo** (script, icono, imagen, fuente…): referenciarlo desde `index.html`, `styles.css` o el manifiesto; añadirlo a `APP_SHELL` en `sw.js` y subir `CACHE_VERSION`; y añadirlo al `cp ... _site/` del paso «Preparar el sitio estático» del workflow. `npm run check:assets` falla si algún asset referenciado no existe, no está precacheado o no se publica, y si un archivo de `js/` o `icons/` falta en el precaché.
 
 En los `push` a `main` (y solo después de que pasen las comprobaciones) se publican `index.html`, `styles.css`, `js/`, `icons/`, `manifest.webmanifest`, `sw.js` y `og-image.png` en GitHub Pages con las acciones oficiales. La demo queda disponible en [https://manuelflorez.github.io/reloj-moderno/](https://manuelflorez.github.io/reloj-moderno/) y se puede instalar como PWA o usar sin conexión tras la primera visita.
 

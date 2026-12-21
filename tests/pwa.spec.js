@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
+import { analyzeAssets } from '../scripts/check-assets.mjs';
 import { openClock } from './helpers.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -160,6 +161,12 @@ test('manifiesto, iconos y service worker permiten recargar sin conexión', asyn
       expect(cached.paths, asset).toContain(asset);
     }
 
+    // La caché real debe coincidir exactamente con APP_SHELL y cubrir todo lo que la página usa.
+    const { errors: assetErrors, assets } = analyzeAssets();
+    expect(assetErrors).toEqual([]);
+    expect([...cached.paths].sort()).toEqual(assets.precache.map((path) => `/${path}`).sort());
+    for (const path of assets.runtime) expect(cached.paths, path).toContain(`/${path}`);
+
     await context.setOffline(true);
     await page.reload({ waitUntil: 'load' });
     await expect(page.locator('#watchRoot')).toBeAttached();
@@ -171,6 +178,33 @@ test('manifiesto, iconos y service worker permiten recargar sin conexión', asyn
     await context.setOffline(false);
 
     expect(errors).toEqual([]);
+  } finally {
+    await new Promise((resolveServer) => server.close(resolveServer));
+  }
+});
+
+test('todos los assets referenciados, precacheados y publicados responden 200 por HTTP', async ({ request }) => {
+  const { errors, assets } = analyzeAssets();
+  expect(errors).toEqual([]);
+
+  const { server, baseUrl } = await startStaticServer();
+  try {
+    const paths = new Set([
+      'index.html',
+      'sw.js',
+      ...assets.runtime,
+      ...assets.metaImages,
+      ...assets.precache,
+    ]);
+    expect(paths.size).toBeGreaterThan(10);
+    for (const path of paths) {
+      const response = await request.get(new URL(path, baseUrl).href);
+      expect(response.status(), path).toBe(200);
+      expect((await response.body()).length, path).toBeGreaterThan(0);
+    }
+
+    const missing = await request.get(new URL('assets-que-no-existe.js', baseUrl).href);
+    expect(missing.status()).toBe(404);
   } finally {
     await new Promise((resolveServer) => server.close(resolveServer));
   }
