@@ -3,21 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Reloj híbrido analógico y digital con esfera mecánica 3D, engranajes animados, fase lunar y efectos espaciales.">
+    <meta name="theme-color" content="#030408">
+    <meta name="color-scheme" content="dark">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23030408' stroke='%2300f2ff' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23a855f7'/%3E%3Cpath d='M32 32V16M32 32l10 7' stroke='%23e2e8f0' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
     <title>Reloj Híbrido Moderno Místico 3D</title>
-    <!-- Tailwind CSS para utilidades responsivas -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Fuente moderna sans-serif -->
+    <!-- Fuente moderna sans-serif (opcional: hay fallback del sistema sin conexión) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         * {
             box-sizing: border-box;
-            user-select: none;
-            -webkit-tap-highlight-color: transparent;
         }
 
         :root {
+            color-scheme: dark;
             --accent-cyan: #00f2ff;
             --accent-violet: #a855f7;
             --accent-gold: #e6c687;
@@ -26,19 +27,43 @@
             --tilt-y: 0deg;
         }
 
+        html {
+            height: 100%;
+        }
+
         body {
             margin: 0;
-            padding: 0;
+            padding: 0 0 96px;
             background-color: var(--bg-obsidian);
             color: #e2e8f0;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             overflow: hidden;
             height: 100vh;
-            width: 100vw;
+            height: 100dvh;
+            width: 100%;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
+        }
+
+        .perspective-stage,
+        .control-bar {
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
         }
 
         /* Fondo obsidiana de espacio profundo con nebulosa sutil */
@@ -108,6 +133,12 @@
             transform: translateY(0) scale(1);
         }
 
+        #constellationCanvas {
+            width: 190px;
+            height: 150px;
+            display: block;
+        }
+
         .zodiac-name {
             margin-top: 4px;
             font-size: 0.72rem;
@@ -156,6 +187,10 @@
             transition:
                 transform 0.85s cubic-bezier(0.2, 0.94, 0.24, 1),
                 opacity 0.6s ease;
+        }
+
+        /* Promover capas solo mientras dura la animación de ensamblaje */
+        .watch-3d-root.assembling .watch-layer {
             will-change: transform, opacity;
         }
 
@@ -241,16 +276,17 @@
 
         .ctrl-btn {
             font-family: 'Inter', sans-serif;
-            font-size: 0.72rem;
+            font-size: 0.78rem;
             font-weight: 500;
             letter-spacing: 0.03em;
             color: #cbd5e1;
-            padding: 6px 12px;
+            padding: 8px 14px;
+            min-height: 34px;
             border-radius: 9999px;
             border: 1px solid rgba(148, 163, 184, 0.22);
             background: rgba(24, 30, 44, 0.68);
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
             display: inline-flex;
             align-items: center;
             gap: 5px;
@@ -265,6 +301,20 @@
 
         .ctrl-btn:active { transform: scale(0.95); }
 
+        .ctrl-btn:focus-visible {
+            outline: 2px solid #67e8f9;
+            outline-offset: 2px;
+        }
+
+        .ctrl-btn:disabled,
+        .ctrl-btn:disabled:hover {
+            opacity: 0.45;
+            cursor: not-allowed;
+            color: #cbd5e1;
+            border-color: rgba(148, 163, 184, 0.22);
+            background: rgba(24, 30, 44, 0.68);
+        }
+
         .ctrl-btn.active-cyan {
             color: #021317;
             background: linear-gradient(135deg, #00f2ff 0%, #67e8f9 100%);
@@ -275,7 +325,7 @@
 
         .ctrl-btn.active-violet {
             color: #faf5ff;
-            background: linear-gradient(135deg, #7e22ce 0%, #a855f7 100%);
+            background: linear-gradient(135deg, #581c87 0%, #7e22ce 100%);
             border-color: #c084fc;
             font-weight: 600;
             box-shadow: 0 0 14px rgba(168, 85, 247, 0.38);
@@ -294,6 +344,9 @@
         }
 
         @media (max-width: 640px) {
+            body {
+                padding-bottom: 180px;
+            }
             .zodiac-overlay {
                 top: 14px;
                 right: 14px;
@@ -315,30 +368,68 @@
                 padding: 2px 6px 5px;
             }
             .ctrl-btn {
-                font-size: 0.66rem;
+                font-size: 0.72rem;
+                padding: 7px 10px;
+                min-height: 34px;
+            }
+        }
+
+        /* Pantallas bajas (móvil en horizontal): controles compactos y escenario más pequeño */
+        @media (max-height: 520px) and (orientation: landscape) {
+            body {
+                padding-bottom: 88px;
+            }
+            .perspective-stage {
+                width: min(86vw, 60vh, 620px);
+                height: min(86vw, 60vh, 620px);
+            }
+            .control-bar {
+                bottom: 8px;
+                padding: 5px 8px;
+                gap: 5px;
+            }
+            .ctrl-btn {
+                font-size: 0.68rem;
                 padding: 5px 9px;
+                min-height: 30px;
+            }
+            .digital-readout {
+                padding: 2px 8px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
             }
         }
     </style>
 </head>
 <body>
 
-    <div class="space-bg"></div>
+    <h1 class="sr-only">Reloj Híbrido Moderno Místico 3D</h1>
+
+    <div class="space-bg" aria-hidden="true"></div>
     <!-- Lluvia de asteroides detrás del reloj -->
-    <canvas id="asteroidCanvas"></canvas>
+    <canvas id="asteroidCanvas" aria-hidden="true"></canvas>
     <!-- Partículas flotantes de Éter -->
-    <canvas id="etherCanvas"></canvas>
-    <div class="vignette"></div>
+    <canvas id="etherCanvas" aria-hidden="true"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
 
     <!-- Overlay de Constelación Zodiacal (Esquina superior derecha, visible solo durante lluvia de asteroides) -->
-    <aside class="zodiac-overlay" id="zodiacOverlay" aria-live="polite">
-        <canvas id="constellationCanvas" width="190" height="150"></canvas>
+    <aside class="zodiac-overlay" id="zodiacOverlay">
+        <canvas id="constellationCanvas" width="190" height="150" aria-hidden="true"></canvas>
         <div class="zodiac-name" id="zodiacName">ARIES</div>
     </aside>
 
     <!-- Escenario principal 3D -->
     <main class="perspective-stage" id="stage">
-        <div class="watch-3d-root exploded" id="watchRoot">
+        <div class="watch-3d-root exploded" id="watchRoot" aria-hidden="true">
 
             <!-- Definiciones SVG compartidas -->
             <svg width="0" height="0" style="position:absolute">
@@ -576,33 +667,33 @@
 
     <!-- Barra de controles inferior minimalista -->
     <nav class="control-bar" aria-label="Controles del reloj">
-        <div class="digital-readout" id="digitalClock" title="Hora actual">00:00:00</div>
+        <time class="digital-readout" id="digitalClock" datetime="00:00:00" title="Hora actual">00:00:00</time>
 
         <button class="ctrl-btn active-violet" id="btnReplay" title="Repetir animación de construcción 3D">
-            <span>↻ Reconstruir</span>
+            <span><span aria-hidden="true">↻</span> Reconstruir</span>
         </button>
 
-        <button class="ctrl-btn active-cyan" id="btnToggle3D" title="Pausar o reanudar inclinación 3D interactiva">
+        <button class="ctrl-btn active-cyan" id="btnToggle3D" title="Pausar o reanudar inclinación 3D interactiva" aria-pressed="true">
             <span id="label3D">3D: Activo</span>
         </button>
 
-        <button class="ctrl-btn active-violet" id="btnToggleEther" title="Pausar o mostrar partículas de éter">
+        <button class="ctrl-btn active-violet" id="btnToggleEther" title="Pausar o mostrar partículas de éter" aria-pressed="true">
             <span id="labelEther">Éter: Activo</span>
         </button>
 
         <button class="ctrl-btn" id="btnAsteroids" title="Lanzar lluvia de asteroides y rotar constelación zodiacal">
-            <span>☄ Asteroides</span>
+            <span><span aria-hidden="true">☄</span> Asteroides</span>
         </button>
 
-        <button class="ctrl-btn" id="btnLume" title="Alternar modo Super-LumiNova">
+        <button class="ctrl-btn" id="btnLume" title="Alternar modo Super-LumiNova" aria-pressed="false">
             <span id="lumeLabel">Lume</span>
         </button>
 
-        <button class="ctrl-btn active-cyan" id="btnSweep" title="Alternar movimiento del segundero">
+        <button class="ctrl-btn active-cyan" id="btnSweep" title="Alternar movimiento del segundero" aria-pressed="true">
             <span id="sweepLabel">Segundero: Fluido</span>
         </button>
 
-        <button class="ctrl-btn" id="btnFullscreen" title="Pantalla completa">
+        <button class="ctrl-btn" id="btnFullscreen" title="Pantalla completa" aria-pressed="false">
             <span id="fsLabel">Pantalla completa</span>
         </button>
     </nav>
@@ -610,6 +701,7 @@
     <script>
         (function () {
             const SVG_NS = 'http://www.w3.org/2000/svg';
+            const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
             function createSvgEl(tag, attrs = {}) {
                 const el = document.createElementNS(SVG_NS, tag);
@@ -769,10 +861,19 @@
             const zodiacNameEl = document.getElementById('zodiacName');
             const cCanvas = document.getElementById('constellationCanvas');
             const cCtx = cCanvas.getContext('2d');
+            const CONSTELLATION_W = 190;
+            const CONSTELLATION_H = 150;
+
+            function configureConstellationCanvas() {
+                cCanvas.width = Math.round(CONSTELLATION_W * canvasDpr);
+                cCanvas.height = Math.round(CONSTELLATION_H * canvasDpr);
+                cCtx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+                if (zodiacIdx >= 0) drawConstellation(ZODIAC_CONSTELLATIONS[zodiacIdx]);
+            }
 
             function drawConstellation(sign) {
-                const w = cCanvas.width;
-                const h = cCanvas.height;
+                const w = CONSTELLATION_W;
+                const h = CONSTELLATION_H;
                 cCtx.clearRect(0, 0, w, h);
 
                 const padX = 16;
@@ -826,25 +927,58 @@
             let asteroids = [];
             let debris = [];
             let etherMotes = [];
-            let etherActive = true;
-            let lastTriggeredMinute = -1;
+            let etherActive = !prefersReducedMotion.matches;
+            let lastTriggeredMinuteKey = '';
             let showerHideTimer = null;
+            let asteroidSpawnTimers = [];
+            let canvasWidth = 0;
+            let canvasHeight = 0;
+            let canvasDpr = 0;
+
+            function clearAsteroidSpawnTimers() {
+                asteroidSpawnTimers.forEach(timer => clearTimeout(timer));
+                asteroidSpawnTimers = [];
+            }
+
+            function stopAsteroidShower() {
+                clearAsteroidSpawnTimers();
+                asteroids = [];
+                debris = [];
+                aCtx.clearRect(0, 0, canvasWidth, canvasHeight);
+                if (showerHideTimer !== null) clearTimeout(showerHideTimer);
+                showerHideTimer = null;
+                zodiacOverlay.classList.remove('visible');
+                document.getElementById('btnAsteroids').classList.remove('active-cyan');
+            }
 
             function resizeCanvas() {
-                asteroidCanvas.width = window.innerWidth;
-                asteroidCanvas.height = window.innerHeight;
-                etherCanvas.width = window.innerWidth;
-                etherCanvas.height = window.innerHeight;
+                const width = window.innerWidth;
+                const height = window.innerHeight;
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                if (width === canvasWidth && height === canvasHeight && dpr === canvasDpr) return;
+
+                canvasWidth = width;
+                canvasHeight = height;
+                canvasDpr = dpr;
+
+                [asteroidCanvas, etherCanvas].forEach(canvas => {
+                    canvas.width = Math.round(width * dpr);
+                    canvas.height = Math.round(height * dpr);
+                });
+                aCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                eCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                configureConstellationCanvas();
+                if (etherMotes.length > 0) initEtherMotes();
             }
 
             function initEtherMotes() {
                 etherMotes = [];
-                const count = 42;
+                const count = Math.min(42, Math.max(12, Math.round(canvasWidth * canvasHeight / 40000)));
                 const colors = ['230, 198, 135', '0, 242, 255', '168, 85, 247'];
                 for (let i = 0; i < count; i++) {
                     etherMotes.push({
-                        x: Math.random() * window.innerWidth,
-                        y: Math.random() * window.innerHeight,
+                        x: Math.random() * canvasWidth,
+                        y: Math.random() * canvasHeight,
                         r: 0.9 + Math.random() * 1.9,
                         vx: (Math.random() - 0.5) * 12,
                         vy: -5 - Math.random() * 11,
@@ -855,19 +989,19 @@
             }
 
             function updateEther(dt) {
-                eCtx.clearRect(0, 0, etherCanvas.width, etherCanvas.height);
                 if (!etherActive) return;
+                eCtx.clearRect(0, 0, canvasWidth, canvasHeight);
 
                 etherMotes.forEach(m => {
                     m.x += m.vx * dt;
                     m.y += m.vy * dt;
 
                     if (m.y < -12) {
-                        m.y = etherCanvas.height + 12;
-                        m.x = Math.random() * etherCanvas.width;
+                        m.y = canvasHeight + 12;
+                        m.x = Math.random() * canvasWidth;
                     }
-                    if (m.x < -12) m.x = etherCanvas.width + 12;
-                    if (m.x > etherCanvas.width + 12) m.x = -12;
+                    if (m.x < -12) m.x = canvasWidth + 12;
+                    if (m.x > canvasWidth + 12) m.x = -12;
 
                     eCtx.beginPath();
                     eCtx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
@@ -877,9 +1011,10 @@
             }
 
             function spawnAsteroid(delayMs) {
-                setTimeout(() => {
-                    const w = asteroidCanvas.width;
-                    const h = asteroidCanvas.height;
+                const timer = setTimeout(() => {
+                    asteroidSpawnTimers = asteroidSpawnTimers.filter(spawnTimer => spawnTimer !== timer);
+                    const w = canvasWidth;
+                    const h = canvasHeight;
                     const fromTop = Math.random() < 0.65;
                     const startX = fromTop ? Math.random() * (w * 0.9) - w * 0.1 : -80 - Math.random() * 100;
                     const startY = fromTop ? -80 - Math.random() * 100 : Math.random() * (h * 0.45) - 60;
@@ -912,10 +1047,18 @@
                         rotSpeed: (Math.random() - 0.5) * 4.5,
                         palette, vertices
                     });
+                    restartClockUpdates();
                 }, delayMs);
+                asteroidSpawnTimers.push(timer);
             }
 
-            function triggerAsteroidShower() {
+            function triggerAsteroidShower(manual = false) {
+                // Evitar oleadas solapadas: cancelar los envíos pendientes de la anterior
+                clearAsteroidSpawnTimers();
+
+                // Anunciar a lectores de pantalla solo cuando el usuario lo pide
+                zodiacOverlay.setAttribute('aria-live', manual ? 'polite' : 'off');
+
                 // Rotar secuencialmente a la siguiente constelación zodiacal
                 zodiacIdx = (zodiacIdx + 1) % ZODIAC_CONSTELLATIONS.length;
                 drawConstellation(ZODIAC_CONSTELLATIONS[zodiacIdx]);
@@ -924,21 +1067,26 @@
                 const btn = document.getElementById('btnAsteroids');
                 if (btn) btn.classList.add('active-cyan');
 
-                // Generar oleada de asteroides distribuida en ~5.2s (total en pantalla ~7s)
-                const count = 12 + Math.floor(Math.random() * 5);
-                for (let i = 0; i < count; i++) {
-                    spawnAsteroid(i * (260 + Math.random() * 200));
+                // Con movimiento reducido se muestra la constelación sin lanzar asteroides
+                if (!prefersReducedMotion.matches) {
+                    // Generar oleada de asteroides distribuida en ~5.2s (total en pantalla ~7s)
+                    const count = 12 + Math.floor(Math.random() * 5);
+                    for (let i = 0; i < count; i++) {
+                        spawnAsteroid(i * (260 + Math.random() * 200));
+                    }
                 }
 
                 if (showerHideTimer) clearTimeout(showerHideTimer);
                 showerHideTimer = setTimeout(() => {
                     zodiacOverlay.classList.remove('visible');
                     if (btn) btn.classList.remove('active-cyan');
+                    showerHideTimer = null;
                 }, 7000);
             }
 
             function updateAsteroids(dt) {
-                aCtx.clearRect(0, 0, asteroidCanvas.width, asteroidCanvas.height);
+                aCtx.clearRect(0, 0, canvasWidth, canvasHeight);
+                if (asteroids.length === 0 && debris.length === 0) return;
 
                 for (let i = asteroids.length - 1; i >= 0; i--) {
                     const a = asteroids[i];
@@ -995,7 +1143,7 @@
                     aCtx.fill();
                     aCtx.restore();
 
-                    if (a.x - a.trailLen > asteroidCanvas.width + 120 || a.y - a.trailLen > asteroidCanvas.height + 120) {
+                    if (tailX > canvasWidth + 60 || tailY > canvasHeight + 60) {
                         asteroids.splice(i, 1);
                     }
                 }
@@ -1016,23 +1164,38 @@
             // 8. Animación cinematográfica de auto-ensamblaje 3D (~2.2s)
             const watchRoot = document.getElementById('watchRoot');
             const layerOrder = ['backplate', 'gears', 'bridges', 'bezel', 'hands', 'core', 'sapphire'];
+            const sapphireSheen = document.getElementById('sapphireSheen');
             let assemblyTimers = [];
+            let isAssembling = false;
+            let tiltResetTimer = null;
+
+            function clearLayerDelays() {
+                layerOrder.forEach(name => {
+                    const el = watchRoot.querySelector(`[data-layer="${name}"]`);
+                    if (el) el.style.transitionDelay = '0ms';
+                });
+            }
 
             function runAssemblySequence() {
                 assemblyTimers.forEach(t => clearTimeout(t));
                 assemblyTimers = [];
 
+                if (prefersReducedMotion.matches) {
+                    isAssembling = false;
+                    watchRoot.classList.remove('exploded', 'resetting-tilt', 'assembling');
+                    watchRoot.style.setProperty('--tilt-x', '0deg');
+                    watchRoot.style.setProperty('--tilt-y', '0deg');
+                    clearLayerDelays();
+                    sapphireSheen.classList.remove('sapphire-sheen-anim');
+                    return;
+                }
+
+                isAssembling = true;
                 watchRoot.style.setProperty('--tilt-x', '16deg');
                 watchRoot.style.setProperty('--tilt-y', '-14deg');
-                watchRoot.classList.add('resetting-tilt', 'exploded');
-
-                layerOrder.forEach(name => {
-                    const el = watchRoot.querySelector(`[data-layer="${name}"]`);
-                    if (el) el.style.transitionDelay = '0ms';
-                });
-
-                const sheen = document.getElementById('sapphireSheen');
-                sheen.classList.remove('sapphire-sheen-anim');
+                watchRoot.classList.add('assembling', 'resetting-tilt', 'exploded');
+                clearLayerDelays();
+                sapphireSheen.classList.remove('sapphire-sheen-anim');
 
                 assemblyTimers.push(setTimeout(() => {
                     watchRoot.classList.remove('exploded');
@@ -1045,23 +1208,45 @@
                 assemblyTimers.push(setTimeout(() => {
                     watchRoot.style.setProperty('--tilt-x', '0deg');
                     watchRoot.style.setProperty('--tilt-y', '0deg');
-                    sheen.classList.add('sapphire-sheen-anim');
+                    sapphireSheen.classList.add('sapphire-sheen-anim');
                 }, 1650));
 
                 assemblyTimers.push(setTimeout(() => {
-                    watchRoot.classList.remove('resetting-tilt');
-                    layerOrder.forEach(name => {
-                        const el = watchRoot.querySelector(`[data-layer="${name}"]`);
-                        if (el) el.style.transitionDelay = '0ms';
-                    });
+                    isAssembling = false;
+                    watchRoot.classList.remove('resetting-tilt', 'assembling');
+                    clearLayerDelays();
                 }, 2350));
             }
 
-            // 9. Parallax 3D interactivo con mouse / touch
-            let is3DActive = true;
+            // 9. Parallax 3D interactivo con mouse / touch (pointer events + rAF)
+            let is3DActive = !prefersReducedMotion.matches;
+            let tiltRafId = null;
+            let pendingTilt = null;
 
-            function handleTilt(clientX, clientY) {
-                if (!is3DActive) return;
+            function resetTilt(animated) {
+                if (isAssembling) return;
+                pendingTilt = null;
+                if (tiltRafId !== null) {
+                    cancelAnimationFrame(tiltRafId);
+                    tiltRafId = null;
+                }
+                if (tiltResetTimer !== null) {
+                    clearTimeout(tiltResetTimer);
+                    tiltResetTimer = null;
+                }
+                if (animated) watchRoot.classList.add('resetting-tilt');
+                watchRoot.style.setProperty('--tilt-x', '0deg');
+                watchRoot.style.setProperty('--tilt-y', '0deg');
+                if (animated) {
+                    tiltResetTimer = setTimeout(() => {
+                        tiltResetTimer = null;
+                        watchRoot.classList.remove('resetting-tilt');
+                    }, 600);
+                }
+            }
+
+            function applyTilt(clientX, clientY) {
+                if (!is3DActive || isAssembling) return;
                 const nx = (clientX / window.innerWidth) * 2 - 1;
                 const ny = (clientY / window.innerHeight) * 2 - 1;
                 const maxTilt = 15;
@@ -1069,17 +1254,35 @@
                 watchRoot.style.setProperty('--tilt-y', `${(nx * maxTilt).toFixed(2)}deg`);
             }
 
-            window.addEventListener('mousemove', e => handleTilt(e.clientX, e.clientY));
-            window.addEventListener('touchmove', e => {
-                if (e.touches.length > 0) handleTilt(e.touches[0].clientX, e.touches[0].clientY);
+            function handleTilt(clientX, clientY) {
+                if (!isAssembling && tiltResetTimer !== null) {
+                    clearTimeout(tiltResetTimer);
+                    tiltResetTimer = null;
+                    watchRoot.classList.remove('resetting-tilt');
+                }
+                pendingTilt = { x: clientX, y: clientY };
+                if (tiltRafId !== null) return;
+                tiltRafId = requestAnimationFrame(() => {
+                    tiltRafId = null;
+                    if (pendingTilt) {
+                        applyTilt(pendingTilt.x, pendingTilt.y);
+                        pendingTilt = null;
+                    }
+                });
+            }
+
+            window.addEventListener('pointermove', e => handleTilt(e.clientX, e.clientY), { passive: true });
+            window.addEventListener('pointerup', e => {
+                if (e.pointerType !== 'mouse') resetTilt(true);
             }, { passive: true });
-            window.addEventListener('mouseleave', () => {
-                watchRoot.style.setProperty('--tilt-x', '0deg');
-                watchRoot.style.setProperty('--tilt-y', '0deg');
-            });
+            window.addEventListener('pointercancel', e => {
+                if (e.pointerType !== 'mouse') resetTilt(true);
+            }, { passive: true });
+            document.documentElement.addEventListener('mouseleave', () => resetTilt(true));
+            window.addEventListener('blur', () => resetTilt(true));
 
             // 10. Bucle principal del reloj
-            let sweepMode = true;
+            let sweepMode = !prefersReducedMotion.matches;
             const hourEl = document.getElementById('hourHand');
             const minuteEl = document.getElementById('minuteHand');
             const secondEl = document.getElementById('secondHand');
@@ -1087,94 +1290,174 @@
             const balanceRotor = document.getElementById('balanceRotor');
             const moonRotor = document.getElementById('moonDiscRotor');
 
-            let lastTime = performance.now();
+            let lastTime = null;
+            let animationFrameId = null;
+            let reducedMotionTimer = null;
             let oscPhase = 0;
             let moonAngle = 0;
+            let lastHourTransform = '';
+            let lastMinuteTransform = '';
+            let lastSecondTransform = '';
+            let lastDigitalText = '';
             const pad = n => String(n).padStart(2, '0');
 
+            function scheduleClockUpdate() {
+                if (document.hidden || animationFrameId !== null || reducedMotionTimer !== null) return;
+
+                if (prefersReducedMotion.matches && !sweepMode && !etherActive && asteroids.length === 0 && debris.length === 0) {
+                    // Alinear la actualización con el inicio del siguiente segundo
+                    const delay = 1000 - (Date.now() % 1000) + 10;
+                    reducedMotionTimer = setTimeout(() => {
+                        reducedMotionTimer = null;
+                        updateClock(performance.now());
+                    }, delay);
+                    return;
+                }
+
+                animationFrameId = requestAnimationFrame(updateClock);
+            }
+
+            function restartClockUpdates() {
+                if (reducedMotionTimer !== null) {
+                    clearTimeout(reducedMotionTimer);
+                    reducedMotionTimer = null;
+                }
+                scheduleClockUpdate();
+            }
+
             function updateClock(nowMs) {
-                const dt = Math.min(0.1, (nowMs - lastTime) / 1000);
+                animationFrameId = null;
+                const dt = lastTime === null ? 0 : Math.min(0.1, (nowMs - lastTime) / 1000);
                 lastTime = nowMs;
 
                 const d = new Date();
                 const ms = d.getMilliseconds();
                 const sec = d.getSeconds();
                 const min = d.getMinutes();
-                const hr = d.getHours() % 12;
+                const hours = d.getHours();
+                const hr = hours % 12;
 
                 const secAngle = sweepMode ? (sec + ms / 1000) * 6 : sec * 6;
-                const minAngle = (min + sec / 60) * 6;
-                const hrAngle = (hr + min / 60 + sec / 3600) * 30;
+                const minAngle = (min + (prefersReducedMotion.matches ? 0 : sec / 60)) * 6;
+                const hrAngle = (hr + (prefersReducedMotion.matches ? 0 : min / 60 + sec / 3600)) * 30;
 
-                secondEl.setAttribute('transform', `rotate(${secAngle.toFixed(2)} 400 400)`);
-                minuteEl.setAttribute('transform', `rotate(${minAngle.toFixed(2)} 400 400)`);
-                hourEl.setAttribute('transform', `rotate(${hrAngle.toFixed(2)} 400 400)`);
-                digitalEl.textContent = `${pad(d.getHours())}:${pad(min)}:${pad(sec)}`;
-
-                // Lluvia automática de asteroides + constelación cada minuto (segundo 00)
-                if (sec === 0 && min !== lastTriggeredMinute) {
-                    lastTriggeredMinute = min;
-                    triggerAsteroidShower();
+                const secTransform = `rotate(${secAngle.toFixed(2)} 400 400)`;
+                const minTransform = `rotate(${minAngle.toFixed(2)} 400 400)`;
+                const hrTransform = `rotate(${hrAngle.toFixed(2)} 400 400)`;
+                if (secTransform !== lastSecondTransform) {
+                    secondEl.setAttribute('transform', secTransform);
+                    lastSecondTransform = secTransform;
+                }
+                if (minTransform !== lastMinuteTransform) {
+                    minuteEl.setAttribute('transform', minTransform);
+                    lastMinuteTransform = minTransform;
+                }
+                if (hrTransform !== lastHourTransform) {
+                    hourEl.setAttribute('transform', hrTransform);
+                    lastHourTransform = hrTransform;
                 }
 
-                gears.forEach(g => {
-                    g.angle = (g.angle + g.speed * dt) % 360;
-                    g.rotor.setAttribute('transform', `rotate(${g.angle.toFixed(2)})`);
-                });
+                const digitalText = `${pad(hours)}:${pad(min)}:${pad(sec)}`;
+                if (digitalText !== lastDigitalText) {
+                    lastDigitalText = digitalText;
+                    digitalEl.textContent = digitalText;
+                    digitalEl.setAttribute('datetime', `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${digitalText}`);
+                }
 
-                oscPhase += dt * Math.PI * 2 * 4;
-                balanceRotor.setAttribute('transform', `rotate(${(Math.sin(oscPhase) * 112).toFixed(1)})`);
+                // Lluvia automática de asteroides + constelación cada minuto (segundo 00)
+                const minuteKey = `${hours}:${min}`;
+                if (!prefersReducedMotion.matches && sec === 0 && minuteKey !== lastTriggeredMinuteKey) {
+                    lastTriggeredMinuteKey = minuteKey;
+                    triggerAsteroidShower(false);
+                }
 
-                moonAngle = (moonAngle + 3.2 * dt) % 360;
-                moonRotor.setAttribute('transform', `rotate(${moonAngle.toFixed(2)} 400 526)`);
+                if (!prefersReducedMotion.matches) {
+                    gears.forEach(g => {
+                        g.angle = (g.angle + g.speed * dt) % 360;
+                        g.rotor.setAttribute('transform', `rotate(${g.angle.toFixed(2)})`);
+                    });
+
+                    oscPhase += dt * Math.PI * 2 * 4;
+                    balanceRotor.setAttribute('transform', `rotate(${(Math.sin(oscPhase) * 112).toFixed(1)})`);
+
+                    moonAngle = (moonAngle + 3.2 * dt) % 360;
+                    moonRotor.setAttribute('transform', `rotate(${moonAngle.toFixed(2)} 400 526)`);
+                }
 
                 updateAsteroids(dt);
                 updateEther(dt);
-                requestAnimationFrame(updateClock);
+                scheduleClockUpdate();
             }
 
             // Controles
             document.getElementById('btnReplay').addEventListener('click', runAssemblySequence);
 
-            document.getElementById('btnToggle3D').addEventListener('click', function () {
-                is3DActive = !is3DActive;
-                this.classList.toggle('active-cyan', is3DActive);
-                document.getElementById('label3D').textContent = is3DActive ? '3D: Activo' : '3D: Pausado';
-                if (!is3DActive) {
-                    watchRoot.classList.add('resetting-tilt');
-                    watchRoot.style.setProperty('--tilt-x', '0deg');
-                    watchRoot.style.setProperty('--tilt-y', '0deg');
-                    setTimeout(() => watchRoot.classList.remove('resetting-tilt'), 600);
-                }
-            });
+            const btnToggle3D = document.getElementById('btnToggle3D');
+            const btnToggleEther = document.getElementById('btnToggleEther');
+            const btnAsteroids = document.getElementById('btnAsteroids');
+            const btnSweep = document.getElementById('btnSweep');
+            const btnLume = document.getElementById('btnLume');
+            const btnFullscreen = document.getElementById('btnFullscreen');
+            const label3D = document.getElementById('label3D');
+            const labelEther = document.getElementById('labelEther');
+            const sweepLabel = document.getElementById('sweepLabel');
+            const fsLabel = document.getElementById('fsLabel');
+            let lumeActive = false;
 
-            document.getElementById('btnToggleEther').addEventListener('click', function () {
-                etherActive = !etherActive;
-                this.classList.toggle('active-violet', etherActive);
-                document.getElementById('labelEther').textContent = etherActive ? 'Éter: Activo' : 'Éter: Pausado';
+            function syncControls() {
+                btnToggle3D.classList.toggle('active-cyan', is3DActive);
+                btnToggle3D.setAttribute('aria-pressed', String(is3DActive));
+                label3D.textContent = is3DActive ? '3D: Activo' : '3D: Pausado';
+
+                btnToggleEther.classList.toggle('active-violet', etherActive);
+                btnToggleEther.setAttribute('aria-pressed', String(etherActive));
+                labelEther.textContent = etherActive ? 'Éter: Activo' : 'Éter: Pausado';
                 etherCanvas.style.opacity = etherActive ? '1' : '0';
+                if (!etherActive) eCtx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+                btnSweep.classList.toggle('active-cyan', sweepMode);
+                btnSweep.setAttribute('aria-pressed', String(sweepMode));
+                sweepLabel.textContent = sweepMode ? 'Segundero: Fluido' : 'Segundero: Saltos';
+
+                document.body.classList.toggle('lume-active', lumeActive);
+                btnLume.classList.toggle('active-cyan', lumeActive);
+                btnLume.setAttribute('aria-pressed', String(lumeActive));
+            }
+
+            btnToggle3D.addEventListener('click', () => {
+                is3DActive = !is3DActive;
+                if (!is3DActive) resetTilt(true);
+                syncControls();
             });
 
-            document.getElementById('btnAsteroids').addEventListener('click', triggerAsteroidShower);
-
-            document.getElementById('btnLume').addEventListener('click', function () {
-                const isLume = document.body.classList.toggle('lume-active');
-                this.classList.toggle('active-cyan', isLume);
+            btnToggleEther.addEventListener('click', () => {
+                etherActive = !etherActive;
+                if (etherActive && etherMotes.length === 0) initEtherMotes();
+                syncControls();
+                restartClockUpdates();
             });
 
-            document.getElementById('btnSweep').addEventListener('click', function () {
+            btnAsteroids.addEventListener('click', () => triggerAsteroidShower(true));
+
+            btnLume.addEventListener('click', () => {
+                lumeActive = !lumeActive;
+                syncControls();
+            });
+
+            btnSweep.addEventListener('click', () => {
                 sweepMode = !sweepMode;
-                this.classList.toggle('active-cyan', sweepMode);
-                document.getElementById('sweepLabel').textContent = sweepMode ? 'Segundero: Fluido' : 'Segundero: Saltos';
+                syncControls();
+                restartClockUpdates();
             });
 
-            document.getElementById('btnSweep').addEventListener('click', function () {
-                sweepMode = !sweepMode;
-                this.classList.toggle('active-cyan', sweepMode);
-                document.getElementById('sweepLabel').textContent = sweepMode ? 'Fluido' : 'Saltos';
-            });
+            const fullscreenSupported = Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+            if (!fullscreenSupported) {
+                btnFullscreen.disabled = true;
+                btnFullscreen.title = 'Pantalla completa no disponible en este navegador';
+            }
 
-            document.getElementById('btnFullscreen').addEventListener('click', function () {
+            btnFullscreen.addEventListener('click', () => {
+                if (!fullscreenSupported) return;
                 if (!document.fullscreenElement) {
                     document.documentElement.requestFullscreen().catch(() => {});
                 } else {
@@ -1183,20 +1466,60 @@
             });
 
             document.addEventListener('fullscreenchange', () => {
-                document.getElementById('fsLabel').textContent = document.fullscreenElement ? 'Salir pantalla' : 'Pantalla completa';
+                const isFullscreen = Boolean(document.fullscreenElement);
+                fsLabel.textContent = isFullscreen ? 'Salir pantalla' : 'Pantalla completa';
+                btnFullscreen.setAttribute('aria-pressed', String(isFullscreen));
             });
 
-            window.addEventListener('resize', resizeCanvas);
+            prefersReducedMotion.addEventListener('change', () => {
+                is3DActive = !prefersReducedMotion.matches;
+                sweepMode = !prefersReducedMotion.matches;
+                etherActive = !prefersReducedMotion.matches;
+                if (prefersReducedMotion.matches) {
+                    stopAsteroidShower();
+                } else if (etherMotes.length === 0) {
+                    initEtherMotes();
+                }
+                syncControls();
+                runAssemblySequence();
+                restartClockUpdates();
+            });
+
+            syncControls();
+
+            let resizeRafId = null;
+            function handleResize() {
+                if (resizeRafId !== null) return;
+                resizeRafId = requestAnimationFrame(() => {
+                    resizeRafId = null;
+                    resizeCanvas();
+                });
+            }
+            window.addEventListener('resize', handleResize);
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
+                    if (reducedMotionTimer !== null) clearTimeout(reducedMotionTimer);
+                    animationFrameId = null;
+                    reducedMotionTimer = null;
+                    lastTime = null;
+                    return;
+                }
+
+                lastTime = null;
+                scheduleClockUpdate();
+            });
 
             // Arranque
             resizeCanvas();
-            initEtherMotes();
+            if (etherActive) initEtherMotes();
             buildStarfield();
             buildTorxScrews();
             buildMinuteTicks();
             buildIndices();
             buildGears();
-            requestAnimationFrame(updateClock);
+            scheduleClockUpdate();
             runAssemblySequence();
         })();
     </script>
