@@ -51,7 +51,7 @@ El manifiesto (`manifest.webmanifest`) declara `start_url` y `scope` relativos (
 
 ### Controles
 
-La barra inferior muestra la hora digital, la fecha local y las acciones principales. El resto de controles están en el panel **Ajustes** (botón ⚙), que se cierra con `Escape` o pulsando fuera.
+La barra inferior muestra la hora digital, la fecha local y las acciones principales. El resto de controles están en el panel **Ajustes** (botón ⚙), un diálogo modal con botón **Cerrar** que también se cierra con `Escape` o pulsando fuera; al cerrarse devuelve el foco al botón Ajustes.
 
 | Control | Función |
 | --- | --- |

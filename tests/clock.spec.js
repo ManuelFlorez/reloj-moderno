@@ -146,17 +146,13 @@ test('el tilt solo se activa dentro del escenario y se reinicia al salir', async
   await expect.poll(async () => (await readTilt()).x).toBe('0deg');
   await expect.poll(async () => (await readTilt()).y).toBe('0deg');
 
-  // El panel de ajustes tampoco inclina el reloj.
+  // El panel de ajustes es modal: el escenario no recibe el puntero y el tilt sigue reiniciado.
   await page.locator('#btnSettings').click();
   await expect(page.locator('#settingsPanel')).toBeVisible();
   await page.mouse.move(
     stageBox.x + stageBox.width * 0.15,
     stageBox.y + stageBox.height * 0.2,
   );
-  await expect.poll(async () => (await readTilt()).y).not.toBe('0deg');
-
-  const panelBox = await page.locator('#settingsPanel').boundingBox();
-  await page.mouse.move(panelBox.x + panelBox.width / 2, panelBox.y + panelBox.height / 2);
   await expect.poll(async () => (await readTilt()).x).toBe('0deg');
   await expect.poll(async () => (await readTilt()).y).toBe('0deg');
 
@@ -376,10 +372,12 @@ test('cambia de paleta Cian a Oro en caliente, actualiza SVG y canvas, y persist
   await page.locator('#btnSettings').click();
   const btnTheme = page.locator('#btnTheme');
   await expect(btnTheme).toContainText('Tema: Cian');
+  await expect(btnTheme).toHaveAccessibleName('Tema: Cian. Cambiar paleta de color');
   await btnTheme.click();
 
   await expect(html).toHaveAttribute('data-theme', 'oro');
   await expect(btnTheme).toContainText('Tema: Oro');
+  await expect(btnTheme).toHaveAccessibleName('Tema: Oro. Cambiar paleta de color');
   await expect(metaTheme).toHaveAttribute('content', '#060403');
   expect(await page.evaluate(() => window.__themeMarker)).toBe(true);
 
@@ -542,7 +540,7 @@ test('el panel de ajustes es un diálogo accesible con foco atrapado y cierre', 
   await expect(btnSettings).toHaveAttribute('aria-expanded', 'false');
   await expect(btnSettings).toHaveAttribute('aria-controls', 'settingsPanel');
   await expect(panel).toBeHidden();
-  await expect(panel).toHaveAttribute('role', 'dialog');
+  await expect(panel).toHaveRole('dialog');
   await expect(panel).toHaveAttribute('aria-modal', 'true');
   await expect(panel).toHaveAttribute('aria-label', 'Ajustes del reloj');
 
@@ -550,9 +548,15 @@ test('el panel de ajustes es un diálogo accesible con foco atrapado y cierre', 
   await expect(btnSettings).toHaveAttribute('aria-expanded', 'true');
   await expect(panel).toBeVisible();
   await expect(page.locator('#btnToggle3D')).toBeFocused();
+  await expect(page.locator('#btnTheme')).toHaveAccessibleName('Tema: Cian. Cambiar paleta de color');
+  await expect(page.locator('#btnReplay')).toHaveAttribute('aria-keyshortcuts', 'R');
+  await expect(page.locator('#btnLume')).toHaveAttribute('aria-keyshortcuts', 'L');
+  await expect(page.locator('#btnFullscreen')).toHaveAttribute('aria-keyshortcuts', 'F');
+  await expect(page.locator('#btnToggle3D')).toHaveAttribute('aria-keyshortcuts', 'Space');
 
   // El foco queda atrapado dentro del panel (último -> primero y primero -> último).
   const lastId = await panel.locator('button:not([disabled])').last().getAttribute('id');
+  expect(lastId).toBe('btnCloseSettings');
   await page.locator(`#${lastId}`).focus();
   await page.keyboard.press('Tab');
   await expect(page.locator('#btnToggle3D')).toBeFocused();
@@ -565,12 +569,25 @@ test('el panel de ajustes es un diálogo accesible con foco atrapado y cierre', 
   await expect(btnSettings).toHaveAttribute('aria-expanded', 'false');
   await expect(btnSettings).toBeFocused();
 
-  // Un clic fuera del panel también lo cierra.
+  // El botón de cierre también restaura el foco.
   await btnSettings.click();
   await expect(panel).toBeVisible();
-  await page.mouse.click(20, 20);
+  await page.locator('#btnCloseSettings').click();
+  await expect(panel).toBeHidden();
+  await expect(btnSettings).toBeFocused();
+
+  // Un clic en el backdrop cierra el panel sin activar el control que queda debajo.
+  await btnSettings.click();
+  await expect(panel).toBeVisible();
+  const asteroidsBox = await page.locator('#btnAsteroids').boundingBox();
+  await page.mouse.click(
+    asteroidsBox.x + asteroidsBox.width / 2,
+    asteroidsBox.y + asteroidsBox.height / 2,
+  );
   await expect(panel).toBeHidden();
   await expect(btnSettings).toHaveAttribute('aria-expanded', 'false');
+  await expect(btnSettings).toBeFocused();
+  await expect(page.locator('#zodiacOverlay')).not.toHaveClass(/visible/);
 
   expect(errors).toEqual([]);
 });
@@ -604,6 +621,9 @@ test('las preferencias de los controles se guardan en localStorage', async ({ pa
 });
 
 test('las partículas de éter y la lluvia de asteroides dibujan píxeles en sus canvas', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('reloj-preferencias-v1', JSON.stringify({ autoAsteroids: false }));
+  });
   const errors = await openClock(page);
   const etherCanvas = page.locator('#etherCanvas');
   const asteroidCanvas = page.locator('#asteroidCanvas');
@@ -619,6 +639,9 @@ test('las partículas de éter y la lluvia de asteroides dibujan píxeles en sus
 });
 
 test('al ocultar la pestaña pausa animaciones, detiene bucles y se reanuda al volver', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('reloj-preferencias-v1', JSON.stringify({ autoAsteroids: false }));
+  });
   const errors = await openClock(page);
   const watchRoot = page.locator('#watchRoot');
   const status = page.locator('#constellationStatus');
@@ -753,6 +776,9 @@ test.describe('con prefers-reduced-motion: reduce', () => {
     expect(await canvasHasVisiblePixels(asteroidCanvas)).toBe(false);
     expect(await canvasHasVisiblePixels(page.locator('#etherCanvas'))).toBe(false);
 
+    // Cerrar el diálogo modal para poder usar los controles de la barra inferior.
+    await page.keyboard.press('Escape');
+    await expect(note).toBeHidden();
     await page.locator('#btnAsteroids').click();
     await expect(page.locator('#zodiacOverlay')).toHaveClass(/visible/);
     await expect(page.locator('#zodiacName')).not.toHaveText('');
