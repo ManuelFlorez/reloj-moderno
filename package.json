@@ -10,6 +10,7 @@
     "test": "playwright test",
     "test:e2e": "playwright test",
     "og-image": "node scripts/generate-og-image.mjs",
+    "perf": "node scripts/measure-performance.mjs",
     "check": "npm run lint && npm run validate && npm run test"
   },
   "devDependencies": {

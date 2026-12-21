@@ -374,6 +374,21 @@ test('las preferencias de los controles se guardan en localStorage', async ({ pa
   await expect(page.locator('#btnAutoAsteroids')).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('las partículas de éter y la lluvia de asteroides dibujan píxeles en sus canvas', async ({ page }) => {
+  const errors = await openClock(page);
+  const etherCanvas = page.locator('#etherCanvas');
+  const asteroidCanvas = page.locator('#asteroidCanvas');
+
+  await expect.poll(() => canvasHasVisiblePixels(etherCanvas)).toBe(true);
+
+  await page.locator('#btnAsteroids').click();
+  await expect(page.locator('#zodiacOverlay')).toHaveClass(/visible/);
+  await expect(page.locator('#constellationStatus')).toHaveText('Constelación ARIES activada');
+  await expect.poll(() => canvasHasVisiblePixels(asteroidCanvas), { timeout: 2_000 }).toBe(true);
+
+  expect(errors).toEqual([]);
+});
+
 test('al ocultar la pestaña pausa animaciones, detiene bucles y se reanuda al volver', async ({ page }) => {
   const errors = await openClock(page);
   const watchRoot = page.locator('#watchRoot');
