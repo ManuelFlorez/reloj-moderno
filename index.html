@@ -25,6 +25,8 @@
             --bg-obsidian: #030408;
             --tilt-x: 0deg;
             --tilt-y: 0deg;
+            /* Fallback antes de que JS mida la barra de controles (se sobrescribe con --controls-h) */
+            --controls-h: 96px;
         }
 
         html {
@@ -33,7 +35,7 @@
 
         body {
             margin: 0;
-            padding: 0 0 96px;
+            padding: 0 0 var(--controls-h, 96px);
             background-color: var(--bg-obsidian);
             color: #e2e8f0;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -159,6 +161,8 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            /* El gesto sobre el reloj controla el tilt: evita que el navegador lo reclame y emita pointercancel */
+            touch-action: none;
         }
 
         /* Contenedor raíz 3D que recibe inclinación por mouse o touch */
@@ -344,8 +348,8 @@
         }
 
         @media (max-width: 640px) {
-            body {
-                padding-bottom: 180px;
+            :root {
+                --controls-h: 180px;
             }
             .zodiac-overlay {
                 top: 14px;
@@ -376,8 +380,8 @@
 
         /* Pantallas bajas (móvil en horizontal): controles compactos y escenario más pequeño */
         @media (max-height: 520px) and (orientation: landscape) {
-            body {
-                padding-bottom: 88px;
+            :root {
+                --controls-h: 88px;
             }
             .perspective-stage {
                 width: min(86vw, 60vh, 620px);
@@ -395,6 +399,15 @@
             }
             .digital-readout {
                 padding: 2px 8px;
+            }
+        }
+
+        /* Objetivos táctiles de al menos 44px en dispositivos con puntero grueso */
+        @media (pointer: coarse) {
+            .ctrl-btn {
+                min-height: 44px;
+                min-width: 44px;
+                padding: 8px 12px;
             }
         }
 
@@ -669,31 +682,31 @@
     <nav class="control-bar" aria-label="Controles del reloj">
         <time class="digital-readout" id="digitalClock" datetime="00:00:00" title="Hora actual">00:00:00</time>
 
-        <button class="ctrl-btn active-violet" id="btnReplay" title="Repetir animación de construcción 3D">
+        <button type="button" class="ctrl-btn active-violet" id="btnReplay" title="Repetir animación de construcción 3D">
             <span><span aria-hidden="true">↻</span> Reconstruir</span>
         </button>
 
-        <button class="ctrl-btn active-cyan" id="btnToggle3D" title="Pausar o reanudar inclinación 3D interactiva" aria-pressed="true">
-            <span id="label3D">3D: Activo</span>
+        <button type="button" class="ctrl-btn active-cyan" id="btnToggle3D" title="Pausar o reanudar inclinación 3D interactiva" aria-pressed="true">
+            <span>Inclinación 3D</span>
         </button>
 
-        <button class="ctrl-btn active-violet" id="btnToggleEther" title="Pausar o mostrar partículas de éter" aria-pressed="true">
-            <span id="labelEther">Éter: Activo</span>
+        <button type="button" class="ctrl-btn active-violet" id="btnToggleEther" title="Pausar o mostrar partículas de éter" aria-pressed="true">
+            <span>Partículas de éter</span>
         </button>
 
-        <button class="ctrl-btn" id="btnAsteroids" title="Lanzar lluvia de asteroides y rotar constelación zodiacal">
+        <button type="button" class="ctrl-btn" id="btnAsteroids" title="Lanzar lluvia de asteroides y rotar constelación zodiacal">
             <span><span aria-hidden="true">☄</span> Asteroides</span>
         </button>
 
-        <button class="ctrl-btn" id="btnLume" title="Alternar modo Super-LumiNova" aria-pressed="false">
-            <span id="lumeLabel">Lume</span>
+        <button type="button" class="ctrl-btn" id="btnLume" title="Alternar modo Super-LumiNova" aria-pressed="false">
+            <span>Lume</span>
         </button>
 
-        <button class="ctrl-btn active-cyan" id="btnSweep" title="Alternar movimiento del segundero" aria-pressed="true">
-            <span id="sweepLabel">Segundero: Fluido</span>
+        <button type="button" class="ctrl-btn active-cyan" id="btnSweep" title="Alternar movimiento del segundero" aria-pressed="true">
+            <span>Segundero fluido</span>
         </button>
 
-        <button class="ctrl-btn" id="btnFullscreen" title="Pantalla completa" aria-pressed="false">
+        <button type="button" class="ctrl-btn" id="btnFullscreen" title="Pantalla completa" aria-pressed="false">
             <span id="fsLabel">Pantalla completa</span>
         </button>
     </nav>
@@ -1271,7 +1284,11 @@
                 });
             }
 
-            window.addEventListener('pointermove', e => handleTilt(e.clientX, e.clientY), { passive: true });
+            window.addEventListener('pointermove', e => {
+                // En táctil solo seguimos el dedo principal para evitar saltos con varios dedos
+                if (e.pointerType !== 'mouse' && !e.isPrimary) return;
+                handleTilt(e.clientX, e.clientY);
+            }, { passive: true });
             window.addEventListener('pointerup', e => {
                 if (e.pointerType !== 'mouse') resetTilt(true);
             }, { passive: true });
@@ -1389,6 +1406,38 @@
                 scheduleClockUpdate();
             }
 
+            // 11. Espacio dinámico reservado para la barra de controles
+            const controlBar = document.querySelector('.control-bar');
+            let controlsRafId = null;
+
+            function updateControlsHeight() {
+                if (!controlBar) return;
+                const barBottom = parseFloat(getComputedStyle(controlBar).bottom) || 0;
+                const total = controlBar.getBoundingClientRect().height + barBottom + 14;
+                document.documentElement.style.setProperty('--controls-h', `${Math.ceil(total)}px`);
+            }
+
+            function scheduleControlsHeightUpdate() {
+                if (controlsRafId !== null) return;
+                controlsRafId = requestAnimationFrame(() => {
+                    controlsRafId = null;
+                    updateControlsHeight();
+                });
+            }
+
+            // Medición inicial (el script está al final del body)
+            updateControlsHeight();
+
+            if (controlBar && typeof ResizeObserver === 'function') {
+                const controlsObserver = new ResizeObserver(scheduleControlsHeightUpdate);
+                controlsObserver.observe(controlBar);
+                // Liberar el observer al abandonar la página
+                window.addEventListener('pagehide', () => controlsObserver.disconnect(), { once: true });
+            }
+
+            // El offset inferior (bottom) puede cambiar con las media queries sin alterar el alto de la barra
+            window.addEventListener('resize', scheduleControlsHeightUpdate);
+
             // Controles
             document.getElementById('btnReplay').addEventListener('click', runAssemblySequence);
 
@@ -1398,26 +1447,20 @@
             const btnSweep = document.getElementById('btnSweep');
             const btnLume = document.getElementById('btnLume');
             const btnFullscreen = document.getElementById('btnFullscreen');
-            const label3D = document.getElementById('label3D');
-            const labelEther = document.getElementById('labelEther');
-            const sweepLabel = document.getElementById('sweepLabel');
             const fsLabel = document.getElementById('fsLabel');
             let lumeActive = false;
 
             function syncControls() {
                 btnToggle3D.classList.toggle('active-cyan', is3DActive);
                 btnToggle3D.setAttribute('aria-pressed', String(is3DActive));
-                label3D.textContent = is3DActive ? '3D: Activo' : '3D: Pausado';
 
                 btnToggleEther.classList.toggle('active-violet', etherActive);
                 btnToggleEther.setAttribute('aria-pressed', String(etherActive));
-                labelEther.textContent = etherActive ? 'Éter: Activo' : 'Éter: Pausado';
                 etherCanvas.style.opacity = etherActive ? '1' : '0';
                 if (!etherActive) eCtx.clearRect(0, 0, canvasWidth, canvasHeight);
 
                 btnSweep.classList.toggle('active-cyan', sweepMode);
                 btnSweep.setAttribute('aria-pressed', String(sweepMode));
-                sweepLabel.textContent = sweepMode ? 'Segundero: Fluido' : 'Segundero: Saltos';
 
                 document.body.classList.toggle('lume-active', lumeActive);
                 btnLume.classList.toggle('active-cyan', lumeActive);
