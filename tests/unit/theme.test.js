@@ -95,11 +95,15 @@ test('createElementFlow emite paletas, marca el elemento actual y se limpia al p
   flow.start();
   assert.equal(palettes.length, 1);
 
-  now = sandbox.ClockCore.ELEMENT_FLOW_PERIOD_MS / 5;
+  now = 5000;
   intervalCallback();
   assert.equal(palettes.length, 2);
   assert.equal(dataset.elementFlow, 'fuego');
   assert.equal(palettes[1].constellation.primary, '251, 85, 60');
+
+  now = 25000;
+  intervalCallback();
+  assert.equal(dataset.elementFlow, 'combinado');
 
   flow.stop();
   assert.equal(flow.isRunning(), false);

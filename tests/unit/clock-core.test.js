@@ -197,13 +197,26 @@ test('mixElementColor recorre el ciclo madera, fuego, tierra, metal y agua y es 
   assert.deepEqual([...core.mixElementColor(0.5)], [163, 154, 94]);
 });
 
-test('getElementFlowColors adelanta un y dos elementos el secundario y el terciario', () => {
-  const start = core.getElementFlowColors(0);
-  assert.deepEqual([...start.primary], [...core.ELEMENT_FLOW[0].rgb]);
-  assert.deepEqual([...start.secondary], [...core.ELEMENT_FLOW[1].rgb]);
-  assert.deepEqual([...start.tertiary], [...core.ELEMENT_FLOW[2].rgb]);
-  const fifth = core.ELEMENT_FLOW_PERIOD_MS / 5;
-  assert.deepEqual([...core.getElementFlowColors(fifth).primary], [...core.ELEMENT_FLOW[1].rgb]);
-  const lap = core.getElementFlowColors(core.ELEMENT_FLOW_PERIOD_MS);
-  assert.deepEqual([...lap.primary], [...start.primary]);
+test('getElementFlowColors muestra cada elemento solo durante 4 s y al final la combinación', () => {
+  const rgb = (index) => [...core.ELEMENT_FLOW[index].rgb];
+  assert.equal(core.ELEMENT_FLOW_PERIOD_MS, 30000);
+  // Un elemento a la vez: los tres colores coinciden.
+  [0, 1, 2, 3, 4].forEach((index) => {
+    const colors = core.getElementFlowColors(index * 4000 + 1500);
+    assert.deepEqual([...colors.primary], rgb(index));
+    assert.deepEqual([...colors.secondary], rgb(index));
+    assert.deepEqual([...colors.tertiary], rgb(index));
+  });
+  // El último segundo de cada elemento mezcla con el siguiente (menos el agua).
+  assert.deepEqual([...core.getElementFlowColors(3500).primary], [...core.mixElementColor(0.5)]);
+  assert.deepEqual([...core.getElementFlowColors(19500).primary], rgb(4));
+  // Combinación: tres tonos distintos entre sí que arrancan en el agua.
+  const combinedStart = core.getElementFlowColors(20000);
+  assert.deepEqual([...combinedStart.primary], rgb(4));
+  assert.notDeepEqual([...combinedStart.secondary], [...combinedStart.primary]);
+  assert.notDeepEqual([...combinedStart.tertiary], [...combinedStart.secondary]);
+  const combinedMid = core.getElementFlowColors(25000);
+  assert.notDeepEqual([...combinedMid.primary], [...combinedMid.secondary]);
+  // La secuencia es periódica.
+  assert.deepEqual([...core.getElementFlowColors(30000 + 1500).primary], rgb(0));
 });

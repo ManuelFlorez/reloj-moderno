@@ -23,13 +23,16 @@ test.describe('movimiento normal', () => {
       const style = getComputedStyle(el, '::before');
       return { name: style.animationName, play: style.animationPlayState };
     });
-    expect(animation).toEqual({ name: 'elementsSpin', play: 'running' });
+    expect(animation.name).toContain('elementsSpin');
+    expect(animation.play).not.toContain('paused');
 
     // El anillo «respira»: se agranda y se achica con una animación de transform.
     const breathe = await ring.evaluate((el) => getComputedStyle(el).animationName);
-    expect(breathe).toBe('elementsBreathe');
-    // Hay dos capas de remolino dentro del anillo.
-    await expect(ring.locator('.elements-swirl')).toHaveCount(2);
+    expect(breathe).toContain('elementsBreathe');
+    // Capas del remolino: dos combinadas y dos de un solo color, más el anillo fino.
+    await expect(ring.locator('.elements-swirl')).toHaveCount(4);
+    await expect(ring.locator('.elements-solo')).toHaveCount(3);
+    expect(await ring.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(5);
     const scales = new Set();
     await expect.poll(async () => {
       scales.add(await ring.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a.toFixed(2)));
@@ -57,6 +60,50 @@ test.describe('movimiento normal', () => {
     await expect(html).toHaveAttribute('data-theme', 'oro');
     await expect(ring).toBeHidden();
     expect(await readFlow(page)).toBe('');
+  });
+
+  test('recorre los elementos uno por uno y termina con la combinación de los cinco', async ({ page }) => {
+    await openClock(page);
+    await page.locator('#btnSettings').click();
+    await page.getByLabel('Tema').selectOption('elementos');
+    await expect(page.locator('.elements-flow')).toBeVisible();
+
+    // Se salta a un instante de la secuencia de 30 s moviendo las animaciones CSS.
+    const seek = (ms) => page.evaluate((time) => {
+      document.getAnimations().forEach((animation) => {
+        if (['elementsColor', 'elementsSoloFade', 'elementsSoloFade85', 'elementsCombined', 'elementsCombined70', 'elementsCombined85']
+          .includes(animation.animationName)) {
+          animation.pause();
+          animation.currentTime = time;
+        }
+      });
+    }, ms);
+    const readState = () => page.evaluate(() => {
+      const ring = document.querySelector('.elements-solo-ring');
+      const combined = getComputedStyle(document.querySelector('.elements-flow'), '::before');
+      return {
+        solo: getComputedStyle(ring).backgroundColor,
+        soloOpacity: Number(getComputedStyle(ring).opacity),
+        combinedOpacity: Number(combined.opacity),
+        phase: document.documentElement.dataset.elementFlow ?? '',
+      };
+    });
+
+    const expected = [
+      [1500, 'rgb(74, 222, 128)', 'madera'],
+      [5500, 'rgb(251, 85, 60)', 'fuego'],
+      [9500, 'rgb(226, 164, 52)', 'tierra'],
+      [13500, 'rgb(226, 232, 240)', 'metal'],
+      [17500, 'rgb(56, 160, 248)', 'agua'],
+    ];
+    for (const [time, color, phase] of expected) {
+      await seek(time);
+      await expect.poll(readState).toMatchObject({ solo: color, soloOpacity: 1, combinedOpacity: 0, phase });
+    }
+
+    // Al final, la combinación: las capas de un solo color se ocultan.
+    await seek(25000);
+    await expect.poll(readState).toMatchObject({ soloOpacity: 0, combinedOpacity: 1, phase: 'combinado' });
   });
 
   test('la preferencia del tema persiste y el flujo se reanuda al recargar', async ({ page }) => {

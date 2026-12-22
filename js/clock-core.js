@@ -37,8 +37,14 @@
         Object.freeze({ id: 'metal', label: 'Metal', rgb: Object.freeze([226, 232, 240]) }),
         Object.freeze({ id: 'agua', label: 'Agua', rgb: Object.freeze([56, 160, 248]) })
     ]);
-    // Duración de una vuelta completa por los cinco elementos.
-    const ELEMENT_FLOW_PERIOD_MS = 40000;
+    // Secuencia del tema (debe coincidir con los keyframes elementsColor/Combined/
+    // SoloFade de styles.css): cada elemento solo durante 4 s (3 s fijo + 1 s de
+    // transición al siguiente, salvo el agua, que se mantiene) y después 10 s con
+    // los cinco combinados.
+    const ELEMENT_SOLO_MS = 4000;
+    const ELEMENT_SOLO_BLEND_MS = 1000;
+    const ELEMENT_COMBINED_MS = 10000;
+    const ELEMENT_FLOW_PERIOD_MS = ELEMENT_SOLO_MS * 5 + ELEMENT_COMBINED_MS;
     const DEFAULT_DATE_FORMAT = 'dmy';
     const DATE_FORMATS = Object.freeze({
         dmy: Object.freeze({ id: 'dmy', label: 'DD/MM/AAAA' }),
@@ -179,15 +185,29 @@
         return from.map((channel, i) => Math.round(channel + (to[i] - channel) * t));
     }
 
-    // Tres colores del tema en un instante: el principal recorre el ciclo y el
-    // secundario y el terciario van uno y dos elementos por delante, de modo que
-    // siempre se ven tres tonos vecinos que fluyen juntos.
+    // Tres colores del tema en un instante de la secuencia. Durante los 20 s de
+    // «un elemento a la vez» los tres colores son el del elemento en curso (con una
+    // transición de 1 s hacia el siguiente); en los 10 s finales son tres tonos
+    // repartidos por todo el ciclo que giran juntos, la combinación de los cinco.
     function getElementFlowColors(elapsedMs, periodMs = ELEMENT_FLOW_PERIOD_MS) {
-        const position = (elapsedMs / periodMs) * ELEMENT_FLOW.length;
+        const count = ELEMENT_FLOW.length;
+        const t = ((elapsedMs % periodMs) + periodMs) % periodMs;
+        const soloTotal = ELEMENT_SOLO_MS * count;
+        if (t < soloTotal) {
+            const index = Math.floor(t / ELEMENT_SOLO_MS);
+            const rest = t - index * ELEMENT_SOLO_MS;
+            const blendStart = ELEMENT_SOLO_MS - ELEMENT_SOLO_BLEND_MS;
+            // El último elemento (agua) se mantiene hasta que empieza la combinación.
+            const blend = index < count - 1 && rest > blendStart ? (rest - blendStart) / ELEMENT_SOLO_BLEND_MS : 0;
+            const color = mixElementColor(index + blend);
+            return { primary: color, secondary: color, tertiary: color };
+        }
+        const progress = (t - soloTotal) / (periodMs - soloTotal);
+        const position = (count - 1) + progress * count;
         return {
             primary: mixElementColor(position),
-            secondary: mixElementColor(position + 1),
-            tertiary: mixElementColor(position + 2)
+            secondary: mixElementColor(position + count / 3),
+            tertiary: mixElementColor(position + (2 * count) / 3)
         };
     }
 
@@ -213,6 +233,8 @@
         THEMES,
         THEME_IDS,
         ELEMENT_FLOW,
+        ELEMENT_SOLO_MS,
+        ELEMENT_COMBINED_MS,
         ELEMENT_FLOW_PERIOD_MS,
         DEFAULT_DATE_FORMAT,
         DATE_FORMATS,

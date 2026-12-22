@@ -12,6 +12,14 @@
 
 /* Inclinación 3D: registradas como <angle> sin herencia para que cambiarlas cada
    frame solo invalide .watch-3d-root y no re-estile todo el subárbol SVG. */
+/* Color del elemento en curso del tema «Cinco elementos» (ver elementsColor). Se
+   anima solo dentro de .elements-flow, que tiene pocos descendientes. */
+@property --solo {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: #4ade80;
+}
+
 @property --tilt-x {
     syntax: '<angle>';
     inherits: false;
@@ -466,7 +474,9 @@ body.lume-active .space-bg {
 
 :root[data-theme="elementos"] .elements-flow {
     display: block;
-    animation: elementsBreathe 9s ease-in-out infinite;
+    animation:
+        elementsBreathe 9s ease-in-out infinite,
+        elementsColor 30s linear infinite;
     will-change: transform;
 }
 
@@ -495,7 +505,7 @@ body.lume-active .space-bg {
 .elements-flow::before {
     -webkit-mask: radial-gradient(farthest-side, transparent 96.6%, #000 97.2%);
     mask: radial-gradient(farthest-side, transparent 96.6%, #000 97.2%);
-    animation: elementsSpin 40s linear infinite;
+    animation: elementsSpin 40s linear infinite, elementsCombined 30s linear infinite;
 }
 
 .elements-flow::after {
@@ -503,7 +513,7 @@ body.lume-active .space-bg {
     opacity: 0.7;
     -webkit-mask: radial-gradient(farthest-side, transparent 80%, #000 92%, transparent 100%);
     mask: radial-gradient(farthest-side, transparent 80%, #000 92%, transparent 100%);
-    animation: elementsSpin 64s linear infinite reverse;
+    animation: elementsSpin 64s linear infinite reverse, elementsCombined70 30s linear infinite;
 }
 
 /* Remolino de energía neón: arcos de cada elemento que giran en sentidos opuestos
@@ -528,7 +538,7 @@ body.lume-active .space-bg {
         transparent 86%, #38a0f8 93%, transparent 100%);
     -webkit-mask: radial-gradient(farthest-side, transparent 93%, #000 94.2%, #000 96.6%, transparent 98%);
     mask: radial-gradient(farthest-side, transparent 93%, #000 94.2%, #000 96.6%, transparent 98%);
-    animation: elementsSpin 11s linear infinite reverse;
+    animation: elementsSpin 11s linear infinite reverse, elementsCombined 30s linear infinite;
 }
 
 .elements-swirl-glow {
@@ -541,7 +551,103 @@ body.lume-active .space-bg {
     mask: radial-gradient(farthest-side, transparent 86%, #000 93%, transparent 100%);
     filter: blur(7px);
     opacity: 0.85;
-    animation: elementsSpin 17s linear infinite;
+    animation: elementsSpin 17s linear infinite, elementsCombined85 30s linear infinite;
+}
+
+/* Secuencia de 30 s: madera, fuego, tierra, metal y agua uno por uno (4 s cada uno,
+   con 1 s de transición) y, al final, los cinco juntos. Debe coincidir con
+   ELEMENT_FLOW_* de js/clock-core.js. Las capas combinadas y las de un solo color
+   se funden con opacity (compositor); solo --solo cambia el color, y solo en las
+   capas de un solo color. Sin animación (movimiento reducido) queda la combinación. */
+.elements-solo {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    pointer-events: none;
+    opacity: 0;
+    animation: elementsSoloFade 30s linear infinite;
+    will-change: opacity;
+}
+
+.elements-solo-ring {
+    width: 90%;
+    aspect-ratio: 1;
+    margin: -45% 0 0 -45%;
+    border-radius: 50%;
+    background: var(--solo);
+    -webkit-mask: radial-gradient(farthest-side, transparent 96.6%, #000 97.2%);
+    mask: radial-gradient(farthest-side, transparent 96.6%, #000 97.2%);
+    box-shadow: none;
+}
+
+.elements-solo-arcs {
+    background: conic-gradient(from 20deg,
+        transparent 0 6%, var(--solo) 13%, transparent 21%,
+        transparent 26%, var(--solo) 34%, transparent 42%,
+        transparent 47%, var(--solo) 55%, transparent 63%,
+        transparent 68%, var(--solo) 75%, transparent 82%,
+        transparent 86%, var(--solo) 93%, transparent 100%);
+    animation: elementsSpin 11s linear infinite reverse, elementsSoloFade 30s linear infinite;
+}
+
+.elements-solo-glow {
+    background: conic-gradient(from 200deg,
+        transparent 0 8%, var(--solo) 16%, transparent 26%,
+        transparent 33%, var(--solo) 41%, transparent 51%,
+        transparent 58%, var(--solo) 66%, transparent 76%,
+        transparent 83%, var(--solo) 91%, transparent 100%);
+    animation: elementsSpin 17s linear infinite, elementsSoloFade85 30s linear infinite;
+}
+
+.elements-solo-arcs {
+    -webkit-mask: radial-gradient(farthest-side, transparent 93%, #000 94.2%, #000 96.6%, transparent 98%);
+    mask: radial-gradient(farthest-side, transparent 93%, #000 94.2%, #000 96.6%, transparent 98%);
+}
+
+.elements-solo-glow {
+    -webkit-mask: radial-gradient(farthest-side, transparent 86%, #000 93%, transparent 100%);
+    mask: radial-gradient(farthest-side, transparent 86%, #000 93%, transparent 100%);
+    filter: blur(7px);
+}
+
+@keyframes elementsCombined {
+    0%, 66.7% { opacity: 0; }
+    69%, 96% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@keyframes elementsSoloFade {
+    0%, 66.7% { opacity: 1; }
+    69%, 96% { opacity: 0; }
+    100% { opacity: 1; }
+}
+
+/* Variantes con la opacidad propia de cada capa (resplandores más tenues). */
+@keyframes elementsCombined70 {
+    0%, 66.7% { opacity: 0; }
+    69%, 96% { opacity: 0.7; }
+    100% { opacity: 0; }
+}
+
+@keyframes elementsCombined85 {
+    0%, 66.7% { opacity: 0; }
+    69%, 96% { opacity: 0.85; }
+    100% { opacity: 0; }
+}
+
+@keyframes elementsSoloFade85 {
+    0%, 66.7% { opacity: 0.85; }
+    69%, 96% { opacity: 0; }
+    100% { opacity: 0.85; }
+}
+
+@keyframes elementsColor {
+    0%, 10% { --solo: #4ade80; }
+    13.33%, 23.33% { --solo: #fb553c; }
+    26.67%, 36.67% { --solo: #e2a434; }
+    40%, 50% { --solo: #e2e8f0; }
+    53.33%, 69% { --solo: #38a0f8; }
+    96%, 100% { --solo: #4ade80; }
 }
 
 @keyframes elementsSpin {
@@ -550,6 +656,7 @@ body.lume-active .space-bg {
 
 :root.reduced-motion .elements-flow,
 .reduced-motion .elements-swirl,
+.reduced-motion .elements-solo,
 .reduced-motion .elements-flow::before,
 .reduced-motion .elements-flow::after {
     animation: none;

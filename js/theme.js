@@ -33,10 +33,10 @@
     }
 
     // ---- Flujo de los cinco elementos ------------------------------------------
-    // Con el tema «elementos» y movimiento normal, el anillo y el resplandor del
-    // CSS giran solos (solo transform, sin recalcular estilos). Este flujo mueve el
-    // color de los canvas (éter, asteroides, constelación) por el mismo ciclo madera →
-    // fuego → tierra → metal → agua. No toca los tokens CSS a propósito: cambiarlos
+    // Con el tema «elementos» y movimiento normal, el anillo y el remolino del CSS
+    // recorren los elementos uno a uno (madera, fuego, tierra, metal, agua) y acaban
+    // con la combinación de los cinco. Este flujo mueve el color de los canvas (éter,
+    // asteroides, constelación) por la misma secuencia. No toca los tokens CSS a propósito: cambiarlos
     // varias veces por segundo invalida el estilo de todo el SVG y hundía la
     // inclinación 3D (ver docs/rendimiento.md).
     const FLOW_TICK_MS = 500;
@@ -64,12 +64,30 @@
     function createElementFlow({ onPalette } = {}) {
         let timer = null;
         let startedAt = 0;
+        let cssAnimation = null;
+
+        // La secuencia CSS (elementsColor) manda: si existe, se lee su tiempo para
+        // que canvas y anillo cambien de elemento a la vez, incluso tras ocultar la
+        // pestaña. Sin ella (p. ej. en pruebas) se usa un reloj propio.
+        function elapsedMs() {
+            if (cssAnimation === null || cssAnimation.playState === 'idle') {
+                const doc = root.document;
+                cssAnimation = typeof doc.getAnimations === 'function'
+                    ? doc.getAnimations().find(a => a.animationName === 'elementsColor') || null
+                    : null;
+            }
+            if (cssAnimation && typeof cssAnimation.currentTime === 'number') return cssAnimation.currentTime;
+            return root.performance.now() - startedAt;
+        }
 
         function tick() {
-            const elapsed = root.performance.now() - startedAt;
+            const elapsed = elapsedMs();
             const colors = Core.getElementFlowColors(elapsed);
-            const position = (elapsed / Core.ELEMENT_FLOW_PERIOD_MS) * Core.ELEMENT_FLOW.length;
-            const current = Core.ELEMENT_FLOW[Math.round(position) % Core.ELEMENT_FLOW.length].id;
+            const phase = elapsed % Core.ELEMENT_FLOW_PERIOD_MS;
+            const soloTotal = Core.ELEMENT_SOLO_MS * Core.ELEMENT_FLOW.length;
+            const current = phase < soloTotal
+                ? Core.ELEMENT_FLOW[Math.floor(phase / Core.ELEMENT_SOLO_MS)].id
+                : 'combinado';
             const dataset = root.document.documentElement.dataset;
             if (dataset.elementFlow !== current) dataset.elementFlow = current;
             if (onPalette) onPalette(buildFlowPalette(colors));
@@ -78,6 +96,7 @@
         function start() {
             if (timer !== null) return;
             startedAt = root.performance.now();
+            cssAnimation = null;
             tick();
             timer = root.setInterval(tick, FLOW_TICK_MS);
         }
@@ -86,6 +105,7 @@
             if (timer === null) return;
             root.clearInterval(timer);
             timer = null;
+            cssAnimation = null;
             delete root.document.documentElement.dataset.elementFlow;
         }
 
