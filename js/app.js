@@ -25,6 +25,7 @@
         lumeActive: initialToggles.lumeActive,
         autoAsteroids: initialToggles.autoAsteroids,
         hourFormat: storedPreferences.hourFormat,
+        dateFormat: storedPreferences.dateFormat,
         theme: storedPreferences.theme
     };
 
@@ -80,7 +81,7 @@
             digitalEl.textContent = digitalText;
             digitalEl.setAttribute('datetime', isoDateTime);
         }
-        const localDate = Core.formatLocalDate(d);
+        const localDate = Core.formatDate(d, state.dateFormat);
         if (localDate !== lastDigitalDate) {
             lastDigitalDate = localDate;
             digitalDateEl.textContent = localDate;
@@ -217,13 +218,27 @@
     const btnAutoAsteroids = document.getElementById('btnAutoAsteroids');
     const btnFullscreen = document.getElementById('btnFullscreen');
     const btnHourFormat = document.getElementById('btnHourFormat');
-    const btnTheme = document.getElementById('btnTheme');
+    const themeSelect = document.getElementById('themeSelect');
+    const dateFormatSelect = document.getElementById('dateFormatSelect');
     const btnResetPreferences = document.getElementById('btnResetPreferences');
     const preferencesStatus = document.getElementById('preferencesStatus');
-    const themeLabel = document.getElementById('themeLabel');
     const settingsPanel = document.getElementById('settingsPanel');
     const reducedMotionNote = document.getElementById('reducedMotionNote');
     const fsLabel = document.getElementById('fsLabel');
+
+    // Las opciones salen del registro de ClockCore: añadir un tema o formato
+    // solo requiere tocar el núcleo y los tokens CSS.
+    function fillSelect(select, ids, registry) {
+        select.replaceChildren(...ids.map(id => {
+            const option = document.createElement('option');
+            option.value = id;
+            option.textContent = registry[id].label;
+            return option;
+        }));
+    }
+
+    fillSelect(themeSelect, Core.THEME_IDS, Core.THEMES);
+    fillSelect(dateFormatSelect, Core.DATE_FORMAT_IDS, Core.DATE_FORMATS);
 
     function syncControls() {
         const reducedMotion = prefersReducedMotion.matches;
@@ -253,8 +268,8 @@
             : 'Activar o desactivar la lluvia automática de asteroides cada minuto';
 
         btnHourFormat.setAttribute('aria-pressed', String(state.hourFormat === '12'));
-        themeLabel.textContent = `Tema: ${Core.THEMES[state.theme].label}`;
-        btnTheme.setAttribute('aria-label', `Tema: ${Core.THEMES[state.theme].label}. Cambiar paleta de color`);
+        themeSelect.value = state.theme;
+        dateFormatSelect.value = state.dateFormat;
 
         reducedMotionNote.hidden = !reducedMotion;
     }
@@ -299,8 +314,13 @@
         syncControls();
     }
 
-    function toggleTheme() {
-        applyTheme(Core.nextTheme(state.theme));
+    function setDateFormat(nextFormat) {
+        const format = Core.normalizeDateFormat(nextFormat);
+        if (state.dateFormat === format) return;
+        state.dateFormat = format;
+        lastDigitalDate = '';
+        renderDigitalClock(new Date());
+        syncControls();
         savePreferences();
     }
 
@@ -319,6 +339,11 @@
             state.hourFormat = preferences.hourFormat;
             lastDigitalText = '';
             lastDigitalDateTime = '';
+            renderDigitalClock(new Date());
+        }
+        if (state.dateFormat !== preferences.dateFormat) {
+            state.dateFormat = preferences.dateFormat;
+            lastDigitalDate = '';
             renderDigitalClock(new Date());
         }
         if (state.theme !== preferences.theme) applyTheme(preferences.theme);
@@ -348,7 +373,7 @@
         resetLabelEl.textContent = pending ? RESET_CONFIRM_LABEL : RESET_LABEL;
         btnResetPreferences.classList.toggle('active-violet', pending);
         preferencesStatus.textContent = pending
-            ? 'Pulsa de nuevo para confirmar. Se restaurarán tema, formato horario y efectos.'
+            ? 'Pulsa de nuevo para confirmar. Se restaurarán tema, formato horario, fecha y efectos.'
             : message;
         if (pending) {
             resetPendingTimer = setTimeout(() => setResetPending(false), RESET_CONFIRM_TIMEOUT_MS);
@@ -426,7 +451,11 @@
     });
 
     btnHourFormat.addEventListener('click', toggleHourFormat);
-    btnTheme.addEventListener('click', toggleTheme);
+    themeSelect.addEventListener('change', () => {
+        applyTheme(themeSelect.value);
+        savePreferences();
+    });
+    dateFormatSelect.addEventListener('change', () => setDateFormat(dateFormatSelect.value));
     btnFullscreen.addEventListener('click', toggleFullscreen);
 
     document.addEventListener('fullscreenchange', () => {

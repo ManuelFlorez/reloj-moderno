@@ -33,7 +33,9 @@
         let settingsOpen = false;
 
         function getSettingsFocusables() {
-            return Array.from(settingsPanel.querySelectorAll('button:not([disabled]):not([hidden])'));
+            return Array.from(settingsPanel.querySelectorAll(
+                'button:not([disabled]):not([hidden]), select:not([disabled]):not([hidden])'
+            ));
         }
 
         function openSettings() {
