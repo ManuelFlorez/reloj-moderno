@@ -97,7 +97,7 @@ El botón **Restablecer preferencias** del panel de ajustes pide una segunda pul
 
 ## Desarrollo y pruebas
 
-Las herramientas de desarrollo (ESLint, html-validate y Playwright) solo se necesitan para validar el proyecto; la página sigue siendo estática y sin build ni dependencias en tiempo de ejecución. El código se reparte en archivos clásicos para conservar la compatibilidad con `file://`:
+Las herramientas de desarrollo (ESLint, html-validate, Playwright y axe-core) solo se necesitan para validar el proyecto; la página sigue siendo estática y sin build ni dependencias en tiempo de ejecución. El código se reparte en archivos clásicos para conservar la compatibilidad con `file://`:
 
 - `index.html`: estructura y marcado.
 - `styles.css`: estilos y fuente Inter incrustada.
@@ -136,19 +136,51 @@ npx playwright install chromium
 npm run check
 ```
 
+Para ejecutar el smoke test en los otros motores:
+
+```bash
+npx playwright install firefox webkit
+npm run test:e2e:firefox
+npm run test:e2e:webkit
+```
+
 | Comando | Descripción |
 | --- | --- |
 | `npm run lint` | ESLint sobre la configuración, los tests y los scripts de `js/`. |
 | `npm run validate` | Valida `index.html` con `html-validate` (preset recomendado). |
 | `npm run check:assets` | Verifica que los assets de `index.html`, `styles.css`, `manifest.webmanifest`, `APP_SHELL` de `sw.js` y el `cp ... _site/` del workflow existan y sean coherentes. Forma parte de `npm run check` y se ejecuta también en CI. |
-| `npm run test:unit` | Ejecuta los tests unitarios de `js/clock-core.js`, `js/preferences.js`, `js/pwa.js` y `scripts/check-assets.mjs` con `node:test`. |
-| `npm test` | Ejecuta los tests unitarios y después los E2E de Playwright. |
-| `npm run test:e2e` | Ejecuta solo los tests E2E de Playwright (incluye la prueba de PWA con servidor HTTP local y recarga sin conexión). |
+| `npm run test:unit` | Ejecuta los tests unitarios de `js/clock-core.js`, `js/preferences.js`, `js/pwa.js`, `js/theme.js` y `scripts/check-assets.mjs` con `node:test`. |
+| `npm test` | Ejecuta los tests unitarios y después los E2E de Chromium. |
+| `npm run test:e2e` | Ejecuta solo los tests E2E del proyecto `chromium` (áreas, PWA, accesibilidad y smoke). |
+| `npm run test:e2e:all` | Ejecuta todos los proyectos configurados (Chromium, Firefox y WebKit). |
+| `npm run test:e2e:firefox` | Ejecuta solo el smoke test en Firefox. |
+| `npm run test:e2e:webkit` | Ejecuta solo el smoke test en WebKit. |
+| `npm run test:a11y` | Ejecuta solo la auditoría de accesibilidad con `axe-core` en Chromium. |
 | `npm run og-image` | Regenera `og-image.png` (1200×630) capturando el reloj con Playwright. |
 | `npm run perf` | Mide FPS, frame p95 y tareas largas en ensamblaje e inclinación con CPU limitada 4×. Admite `--json <archivo>` y `--file <copia.html>` para comparar variantes. |
-| `npm run check` | Ejecuta lint, validación HTML y tests (unitarios + E2E) en ese orden. |
+| `npm run check` | Ejecuta lint, validación HTML y tests (unitarios + E2E de Chromium) en ese orden. |
 
-Los tests de `clock.spec.js` abren `index.html` mediante `file://` y comprueban que la página no realiza peticiones externas; `pwa.spec.js` levanta un servidor HTTP local para verificar el manifiesto, los iconos, el service worker y la recarga sin conexión, y comprueba también que en `file://` no se registra ningún service worker.
+### Estrategia de pruebas
+
+La suite E2E está dividida por área para localizar rápido qué funcionalidad falla. Todas las specs de área abren `index.html` mediante `file://` y comprueban que la página no realiza peticiones externas:
+
+| Archivo | Qué cubre |
+| --- | --- |
+| `tests/page.spec.js` | Carga inicial, capas del reloj, fuente local, licencia, metadatos sociales, imagen 1200×630 y orden de scripts. |
+| `tests/digital-clock.spec.js` | Formato HH:MM:SS, `datetime` ISO, fecha local y alternancia 12/24 h. |
+| `tests/settings.spec.js` | Fondo/blur de barra y panel, toggles con `aria-pressed`, diálogo con foco atrapado, cierre, persistencia, restablecimiento con confirmación, sincronización entre pestañas y normalización de preferencias. |
+| `tests/themes.spec.js` | Cambio Cian ↔ Oro en caliente (SVG, canvas y `theme-color`), persistencia y compatibilidad con preferencias antiguas. |
+| `tests/shortcuts.spec.js` | Atajos globales R, L, F y Espacio, modificadores, foco y panel abierto. |
+| `tests/constellations.spec.js` | Región `role=status` solo en disparos manuales, disparo automático por minuto y píxeles de canvas. |
+| `tests/visibility.spec.js` | Pausa al ocultar la pestaña (animaciones, bucles, inclinación y anuncios) y ensamblaje interrumpido. |
+| `tests/tilt.spec.js` | Inclinación 3D solo dentro del escenario, reinicio al salir y gesto táctil. |
+| `tests/reduced-motion.spec.js` | Arranque y toggles con `prefers-reduced-motion: reduce` y salida de ese modo. |
+| `tests/assembly.spec.js` | Reconstrucción completa con DPR 2 y dimensiones de canvas. |
+| `tests/accessibility.spec.js` | Auditoría con `axe-core` (reglas WCAG A/AA) de la vista principal y el panel abierto, en los temas Cian y Oro. |
+| `tests/smoke.spec.js` | Prueba mínima multiplataforma (carga, reloj digital, tema y panel) para Chromium, Firefox y WebKit. |
+| `tests/pwa.spec.js` | Solo Chromium: manifiesto, iconos, service worker, recarga sin conexión y ausencia de registro en `file://`. |
+
+`playwright.config.js` define tres proyectos: `chromium` ejecuta toda la suite; `firefox` y `webkit` ejecutan únicamente `smoke.spec.js` para ampliar la compatibilidad sin multiplicar el tiempo de CI. El navegador se elige con `--project=<nombre>`, por ejemplo `npx playwright test tests/shortcuts.spec.js --project=chromium`. Las pruebas que usan CDP (`Emulation.setEmulatedMedia`) o el reloj simulado de Playwright se mantienen en Chromium.
 
 La metodología y los resultados de las optimizaciones de canvas y filtros SVG están en [`docs/rendimiento.md`](docs/rendimiento.md).
 
@@ -168,11 +200,9 @@ En CI se usa siempre el Chromium instalado por Playwright.
 
 El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en cada `push` y `pull_request`:
 
-1. Instala las dependencias con `npm ci`.
-2. Ejecuta `npm run check:assets` para fallar rápido si los assets están desincronizados.
-3. Instala Chromium con `npx playwright install --with-deps chromium`.
-4. Ejecuta `npm run check` (lint + validación HTML + coherencia de assets + tests).
-5. Si falla, publica el reporte de Playwright como artefacto.
+1. Job `check`: instala las dependencias con `npm ci`, ejecuta `npm run check:assets` para fallar rápido si los assets están desincronizados, instala Chromium con `npx playwright install --with-deps chromium` y ejecuta `npm run check` (lint + validación HTML + coherencia de assets + tests unitarios + E2E de Chromium, incluida la auditoría `axe-core`). Si falla, publica el reporte de Playwright como artefacto.
+2. Job `cross-browser` (matriz `firefox` y `webkit`, en paralelo): instala cada navegador con `npx playwright install --with-deps <navegador>` y ejecuta solo `smoke.spec.js` mediante `npm run test:e2e:<navegador>`.
+3. Job `deploy`: solo en `push` a `main` y tras superar `check` y `cross-browser`, publica el sitio en GitHub Pages.
 
 **Flujo al añadir un asset nuevo** (script, icono, imagen, fuente…): referenciarlo desde `index.html`, `styles.css` o el manifiesto; añadirlo a `APP_SHELL` en `sw.js` (la versión de caché la sella el despliegue); y añadirlo al `cp ... _site/` del paso «Preparar el sitio estático» del workflow. `npm run check:assets` falla si algún asset referenciado no existe, no está precacheado o no se publica, y si un archivo de `js/` o `icons/` falta en el precaché.
 
@@ -187,7 +217,7 @@ En los `push` a `main` (y solo después de que pasen las comprobaciones) se publ
 - Canvas 2D para los efectos de partículas y constelaciones.
 - Service worker clásico y web manifest para la PWA (sin build ni dependencias).
 - Fuente Inter variable autoalojada e incrustada en `styles.css` como data URI (subconjunto latin, licencia SIL OFL 1.1 en `fonts/LICENSE.txt`).
-- ESLint, html-validate y Playwright como herramientas de desarrollo (no forman parte del sitio publicado).
+- ESLint, html-validate, Playwright y axe-core como herramientas de desarrollo (no forman parte del sitio publicado).
 
 ## Licencia
 

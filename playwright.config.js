@@ -26,12 +26,25 @@ export default defineConfig({
     video: 'off',
   },
   projects: [
+    // Suite completa (áreas, PWA, accesibilidad con axe-core y smoke).
     {
       name: channel ? `chromium-${channel}` : 'chromium',
       use: {
         ...devices['Desktop Chrome'],
         ...(channel ? { channel } : {}),
       },
+    },
+    // En Firefox y WebKit solo se ejecuta el smoke test: cubre carga, reloj
+    // digital, tema y panel de ajustes sin multiplicar el tiempo de CI.
+    {
+      name: 'firefox',
+      use: { browserName: 'firefox', ...devices['Desktop Firefox'] },
+      testMatch: '**/smoke.spec.js',
+    },
+    {
+      name: 'webkit',
+      use: { browserName: 'webkit', ...devices['Desktop Safari'] },
+      testMatch: '**/smoke.spec.js',
     },
   ],
 });

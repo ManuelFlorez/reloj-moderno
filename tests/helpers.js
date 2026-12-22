@@ -2,6 +2,11 @@ import { expect } from '@playwright/test';
 
 export const INDEX_URL = new URL('../index.html', import.meta.url).href;
 
+// WebKit avisa por consola al resolver el manifiesto y otros recursos locales
+// desde file:// porque el origen es "null". Es una limitación del navegador,
+// no un error de la aplicación (la página funciona sin red en los tres motores).
+const FILE_ORIGIN_WARNING = /Origin null is not allowed by Access-Control-Allow-Origin/;
+
 /**
  * Abre el reloj directamente desde file://. Devuelve la lista de errores de
  * consola/página y de peticiones externas observadas (la página debe funcionar
@@ -15,9 +20,9 @@ export async function openClock(page) {
   });
 
   page.on('console', (message) => {
-    if (message.type() === 'error') {
-      errors.push(`console: ${message.text()}`);
-    }
+    if (message.type() !== 'error') return;
+    if (FILE_ORIGIN_WARNING.test(message.text())) return;
+    errors.push(`console: ${message.text()}`);
   });
 
   page.on('request', (request) => {
@@ -30,6 +35,20 @@ export async function openClock(page) {
   await expect(page.locator('#watchRoot')).toBeAttached();
 
   return errors;
+}
+
+/**
+ * Simula el cambio de visibilidad de la pestaña sin depender del gestor de ventanas.
+ */
+export async function setDocumentHidden(page, hidden) {
+  await page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => (value ? 'hidden' : 'visible'),
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
 }
 
 /**
