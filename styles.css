@@ -170,6 +170,48 @@
     --metal-tick: rgba(148, 190, 168, 0.5);
 }
 
+/* Cuarta paleta: los cinco elementos (Wu Xing). Esta versión estática es la que
+   se ve sin JavaScript o con movimiento reducido (agua, madera y tierra); con
+   movimiento normal js/theme.js sobrescribe los tokens de acento para que los
+   colores fluyan madera → fuego → tierra → metal → agua. */
+:root[data-theme="elementos"] {
+    --accent-primary: #38a0f8;
+    --accent-primary-soft: #7cc3fa;
+    --accent-primary-pale: #c3e2fd;
+    --accent-primary-ice: #deeffe;
+    --accent-primary-ink: #050f19;
+    --accent-primary-rgb: 56, 160, 248;
+    --accent-primary-light-rgb: 140, 200, 250;
+    --accent-primary-pale-rgb: 211, 232, 253;
+    --accent-secondary: #4ade80;
+    --accent-secondary-soft: #86eaaa;
+    --accent-secondary-deep: #1c5430;
+    --accent-secondary-mid: #308f55;
+    --accent-secondary-ink: #f1fdf5;
+    --accent-secondary-pale: #d1f9df;
+    --accent-secondary-dark: #0b2113;
+    --accent-secondary-rgb: 74, 222, 128;
+    --accent-secondary-pale-rgb: 220, 249, 231;
+    --accent-tertiary: #f2d295;
+    --accent-tertiary-rgb: 242, 210, 149;
+    --accent-lume: #b8dcfb;
+    --text-strong: #f8fafc;
+    --text-primary: #e2e8f0;
+    --text-muted: #a8b3c4;
+    --text-readout: #f1f5f9;
+    --text-cool: rgba(236, 242, 250, 0.93);
+    --bg-obsidian: #04050a;
+    --bg-deep-rgb: 18, 21, 38;
+    --bg-deep-mid-rgb: 8, 9, 17;
+    --bg-deep-end: #030308;
+    --vignette-rgb: 2, 3, 8;
+    --vignette-end-rgb: 0, 0, 3;
+    --panel-rgb: 11, 13, 24;
+    --surface-rgb: 26, 30, 46;
+    --surface-hover-rgb: 37, 43, 64;
+    --border-rgb: 148, 163, 184;
+}
+
 /* Clases SVG que consumen los tokens del tema activo. */
 .svg-accent-fill { fill: var(--accent-primary); }
 .svg-accent-stroke { stroke: var(--accent-primary); }
@@ -410,6 +452,63 @@ body.lume-active .space-bg {
 .watch-3d-root.exploded .layer-hands     { transform: translateZ(410px) scale(0.68) rotateZ(-80deg); opacity: 0; }
 .watch-3d-root.exploded .layer-core      { transform: translateZ(470px) scale(0.25); opacity: 0; }
 .watch-3d-root.exploded .layer-sapphire  { transform: translateZ(540px) scale(1.2); opacity: 0; }
+
+/* Flujo de los cinco elementos (tema «elementos»): un anillo con el ciclo madera →
+   fuego → tierra → metal → agua y su resplandor giran alrededor de la caja. Solo
+   se anima transform (compositor), así no hay recálculo de estilos por frame. */
+.elements-flow {
+    display: none;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transform: translateZ(-30px);
+}
+
+:root[data-theme="elementos"] .elements-flow {
+    display: block;
+}
+
+.elements-flow::before,
+.elements-flow::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 90%;
+    aspect-ratio: 1;
+    margin: -45% 0 0 -45%;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, #4ade80, #fb553c, #e2a434, #e2e8f0, #38a0f8, #4ade80);
+    will-change: transform;
+}
+
+.elements-flow::before {
+    -webkit-mask: radial-gradient(farthest-side, transparent 96.6%, #000 97.2%);
+    mask: radial-gradient(farthest-side, transparent 96.6%, #000 97.2%);
+    animation: elementsSpin 40s linear infinite;
+}
+
+.elements-flow::after {
+    filter: blur(22px);
+    opacity: 0.7;
+    -webkit-mask: radial-gradient(farthest-side, transparent 80%, #000 92%, transparent 100%);
+    mask: radial-gradient(farthest-side, transparent 80%, #000 92%, transparent 100%);
+    animation: elementsSpin 64s linear infinite reverse;
+}
+
+@keyframes elementsSpin {
+    to { transform: rotate(360deg); }
+}
+
+.reduced-motion .elements-flow::before,
+.reduced-motion .elements-flow::after {
+    animation: none;
+    will-change: auto;
+}
+
+body.lume-active .elements-flow {
+    opacity: 0.25;
+}
 
 /* Pulsación del anillo de energía central cian-amatista */
 @keyframes corePulse {

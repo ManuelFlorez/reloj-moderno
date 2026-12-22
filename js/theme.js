@@ -32,5 +32,71 @@
         };
     }
 
-    root.ClockTheme = Object.freeze({ updateThemeMeta, applyThemeAttributes, readThemePalette });
+    // ---- Flujo de los cinco elementos ------------------------------------------
+    // Con el tema «elementos» y movimiento normal, el anillo y el resplandor del
+    // CSS giran solos (solo transform, sin recalcular estilos). Este flujo mueve el
+    // color de los canvas (éter, asteroides, constelación) por el mismo ciclo madera →
+    // fuego → tierra → metal → agua. No toca los tokens CSS a propósito: cambiarlos
+    // varias veces por segundo invalida el estilo de todo el SVG y hundía la
+    // inclinación 3D (ver docs/rendimiento.md).
+    const FLOW_TICK_MS = 500;
+
+    const mixRgb = (from, to, t) => from.map((c, i) => Math.round(c + (to[i] - c) * t));
+    const toTriplet = rgb => rgb.join(', ');
+    const WHITE = [255, 255, 255];
+
+    // Paleta de canvas con la misma forma que readThemePalette, a partir de tres colores.
+    function buildFlowPalette({ primary, secondary, tertiary }) {
+        const p = toTriplet(primary);
+        const s = toTriplet(secondary);
+        const t = toTriplet(mixRgb(tertiary, WHITE, 0.55));
+        return {
+            etherColors: [t, p, s],
+            constellation: { primary: p, secondary: s, tertiary: t },
+            asteroidPalettes: [
+                { core: toTriplet(mixRgb(primary, WHITE, 0.85)), trail: p },
+                { core: toTriplet(mixRgb(secondary, WHITE, 0.85)), trail: s },
+                { core: '255, 255, 255', trail: toTriplet(mixRgb(primary, WHITE, 0.45)) }
+            ]
+        };
+    }
+
+    function createElementFlow({ onPalette } = {}) {
+        let timer = null;
+        let startedAt = 0;
+
+        function tick() {
+            const elapsed = root.performance.now() - startedAt;
+            const colors = Core.getElementFlowColors(elapsed);
+            const position = (elapsed / Core.ELEMENT_FLOW_PERIOD_MS) * Core.ELEMENT_FLOW.length;
+            const current = Core.ELEMENT_FLOW[Math.round(position) % Core.ELEMENT_FLOW.length].id;
+            const dataset = root.document.documentElement.dataset;
+            if (dataset.elementFlow !== current) dataset.elementFlow = current;
+            if (onPalette) onPalette(buildFlowPalette(colors));
+        }
+
+        function start() {
+            if (timer !== null) return;
+            startedAt = root.performance.now();
+            tick();
+            timer = root.setInterval(tick, FLOW_TICK_MS);
+        }
+
+        function stop() {
+            if (timer === null) return;
+            root.clearInterval(timer);
+            timer = null;
+            delete root.document.documentElement.dataset.elementFlow;
+        }
+
+        return Object.freeze({ start, stop, isRunning: () => timer !== null });
+    }
+
+    root.ClockTheme = Object.freeze({
+        updateThemeMeta,
+        applyThemeAttributes,
+        readThemePalette,
+        buildFlowPalette,
+        createElementFlow
+    });
 })(globalThis);

@@ -140,6 +140,20 @@ El mayor beneficio viene de `@property`; el canvas sucio aporta una mejora adici
 
 Capturas en escritorio (1280×720) y móvil (390×844), reloj en movimiento reducido con la hora congelada a las 12:34:57 y el reloj inclinado, antes y después: en móvil son idénticas píxel a píxel. En escritorio la zona que difiere es la misma que varía entre dos ejecuciones idénticas de la versión nueva (la versión anterior coincidió exactamente con una de ellas), es decir, variación de temporización y no un cambio de aspecto.
 
+## Tema «Cinco elementos»: coste del flujo de color
+
+El tema `elementos` hace fluir los colores madera → fuego → tierra → metal → agua. La primera implementación reescribía los tokens CSS de acento (`--accent-*`) unas ocho veces por segundo desde JavaScript. Como esos tokens se heredan por todo el documento y los usa el SVG, cada cambio invalidaba el estilo de toda la página y la inclinación sostenida cayó a ~12 FPS (p95 ≈ 133 ms, 19 tareas largas) frente a ~30 FPS del tema Cian, medido en el mismo entorno que la sección anterior (Chromium headless con renderizado por software, CPU 4×, tres ejecuciones, `npm run perf -- --theme elementos`).
+
+La versión final **no toca tokens CSS**: el flujo visible es un anillo y un resplandor con `conic-gradient` que solo animan `transform` (compositor), y el color de los canvas (éter, asteroides, constelación) se mueve por el mismo ciclo desde JavaScript cada 500 ms, recoloreando las partículas sin reiniciarlas. Con movimiento reducido o con la pestaña oculta el flujo se detiene.
+
+| Tema | FPS en inclinación (3 ejecuciones) | Mediana | p95 mediana (ms) |
+| --- | --- | --- | --- |
+| Cian (referencia) | 29,8 / 29,8 / 29,6 | 29,8 | 50,1 |
+| Cinco elementos, tokens CSS animados (descartado) | 12,7 / 11,4 / 25,6 | 12,7 | 133,3 |
+| Cinco elementos, anillo por `transform` + canvas (final) | 19,0 / 25,4 / 25,0 | 25,0 | 66,7 |
+
+El tema final cuesta alrededor de un 15 % de FPS frente a Cian en este entorno (sin tareas largas relevantes). Quitar el `filter: blur()` del resplandor no dio una mejora distinguible, así que se mantuvo por su aspecto. Como en el resto del documento, los valores absolutos dependen del entorno; sirven para comparar variantes entre sí.
+
 ## Limitaciones
 
 - Las cifras son de Chromium headless con CPU limitada 4× en un equipo concreto; no sustituyen mediciones en GPU real, Safari/Firefox o dispositivos móviles físicos. Sirven para comparar variantes en el mismo entorno.

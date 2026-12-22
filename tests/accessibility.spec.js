@@ -52,7 +52,7 @@ test('la vista principal y el panel de ajustes superan la auditoría WCAG A/AA',
   expect(await auditPage(page)).toEqual([]);
 });
 
-test('los tres temas mantienen la accesibilidad en la vista principal y el panel', async ({ page }) => {
+test('los cuatro temas mantienen la accesibilidad en la vista principal y el panel', async ({ page }) => {
   const errors = await openClock(page);
   const html = page.locator('html');
 
@@ -62,7 +62,7 @@ test('los tres temas mantienen la accesibilidad en la vista principal y el panel
 
   await page.locator('#btnSettings').click();
   const themeSelect = page.getByLabel('Tema');
-  for (const theme of ['cian', 'oro', 'esmeralda']) {
+  for (const theme of ['cian', 'oro', 'esmeralda', 'elementos']) {
     await themeSelect.selectOption(theme);
     await expect(html).toHaveAttribute('data-theme', theme);
     // Panel abierto con el selector de tema y el de fecha.

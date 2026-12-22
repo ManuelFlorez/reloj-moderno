@@ -23,9 +23,22 @@
     const THEMES = Object.freeze({
         cian: Object.freeze({ id: 'cian', label: 'Cian', themeColor: '#030408' }),
         oro: Object.freeze({ id: 'oro', label: 'Oro', themeColor: '#060403' }),
-        esmeralda: Object.freeze({ id: 'esmeralda', label: 'Esmeralda', themeColor: '#030806' })
+        esmeralda: Object.freeze({ id: 'esmeralda', label: 'Esmeralda', themeColor: '#030806' }),
+        elementos: Object.freeze({ id: 'elementos', label: 'Cinco elementos', themeColor: '#04050a' })
     });
     const THEME_IDS = Object.freeze(Object.keys(THEMES));
+    // Tema «Cinco elementos» (Wu Xing). Colores en el orden del ciclo generativo:
+    // la madera alimenta al fuego, el fuego crea tierra (ceniza), la tierra contiene
+    // al metal, el metal condensa el agua y el agua nutre a la madera.
+    const ELEMENT_FLOW = Object.freeze([
+        Object.freeze({ id: 'madera', label: 'Madera', rgb: Object.freeze([74, 222, 128]) }),
+        Object.freeze({ id: 'fuego', label: 'Fuego', rgb: Object.freeze([251, 85, 60]) }),
+        Object.freeze({ id: 'tierra', label: 'Tierra', rgb: Object.freeze([226, 164, 52]) }),
+        Object.freeze({ id: 'metal', label: 'Metal', rgb: Object.freeze([226, 232, 240]) }),
+        Object.freeze({ id: 'agua', label: 'Agua', rgb: Object.freeze([56, 160, 248]) })
+    ]);
+    // Duración de una vuelta completa por los cinco elementos.
+    const ELEMENT_FLOW_PERIOD_MS = 40000;
     const DEFAULT_DATE_FORMAT = 'dmy';
     const DATE_FORMATS = Object.freeze({
         dmy: Object.freeze({ id: 'dmy', label: 'DD/MM/AAAA' }),
@@ -154,6 +167,30 @@
         return Object.prototype.hasOwnProperty.call(THEMES, value) ? value : DEFAULT_THEME;
     }
 
+    // Color a lo largo del ciclo de elementos: `position` se mide en elementos
+    // (0 = madera pura, 0.5 = mitad madera / mitad fuego, 5 = vuelve a madera).
+    function mixElementColor(position) {
+        const count = ELEMENT_FLOW.length;
+        const wrapped = ((position % count) + count) % count;
+        const index = Math.floor(wrapped);
+        const t = wrapped - index;
+        const from = ELEMENT_FLOW[index].rgb;
+        const to = ELEMENT_FLOW[(index + 1) % count].rgb;
+        return from.map((channel, i) => Math.round(channel + (to[i] - channel) * t));
+    }
+
+    // Tres colores del tema en un instante: el principal recorre el ciclo y el
+    // secundario y el terciario van uno y dos elementos por delante, de modo que
+    // siempre se ven tres tonos vecinos que fluyen juntos.
+    function getElementFlowColors(elapsedMs, periodMs = ELEMENT_FLOW_PERIOD_MS) {
+        const position = (elapsedMs / periodMs) * ELEMENT_FLOW.length;
+        return {
+            primary: mixElementColor(position),
+            secondary: mixElementColor(position + 1),
+            tertiary: mixElementColor(position + 2)
+        };
+    }
+
     function getConstellationPoints(sign, width, height, padX = 16, padY = 10) {
         return sign.stars.map(([nx, ny]) => ({
             x: padX + nx * (width - padX * 2),
@@ -175,6 +212,8 @@
         DEFAULT_THEME,
         THEMES,
         THEME_IDS,
+        ELEMENT_FLOW,
+        ELEMENT_FLOW_PERIOD_MS,
         DEFAULT_DATE_FORMAT,
         DATE_FORMATS,
         DATE_FORMAT_IDS,
@@ -193,6 +232,8 @@
         nextHourFormat,
         normalizeDateFormat,
         normalizeTheme,
+        mixElementColor,
+        getElementFlowColors,
         getConstellationPoints,
         nextConstellationIndex
     });

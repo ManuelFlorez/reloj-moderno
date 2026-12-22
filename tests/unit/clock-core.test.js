@@ -24,8 +24,9 @@ test('expone los datos del reloj y las opciones de formato y tema', () => {
   assert.deepEqual([...core.HOUR_FORMATS], ['24', '12']);
   assert.equal(core.DEFAULT_HOUR_FORMAT, '24');
   assert.equal(core.DEFAULT_THEME, 'cian');
-  assert.deepEqual(Object.keys(core.THEMES), ['cian', 'oro', 'esmeralda']);
-  assert.deepEqual([...core.THEME_IDS], ['cian', 'oro', 'esmeralda']);
+  assert.deepEqual(Object.keys(core.THEMES), ['cian', 'oro', 'esmeralda', 'elementos']);
+  assert.deepEqual([...core.THEME_IDS], ['cian', 'oro', 'esmeralda', 'elementos']);
+  assert.equal(core.THEMES.elementos.label, 'Cinco elementos');
   assert.equal(core.THEMES.cian.label, 'Cian');
   assert.equal(core.THEMES.oro.label, 'Oro');
   assert.equal(core.THEMES.esmeralda.label, 'Esmeralda');
@@ -182,4 +183,27 @@ test('getConstellationPoints interpola las estrellas dentro del lienzo', () => {
     assert.ok(point.x >= 16 && point.x <= 174);
     assert.ok(point.y >= 10 && point.y <= 140);
   }
+});
+
+test('mixElementColor recorre el ciclo madera, fuego, tierra, metal y agua y es periódico', () => {
+  const ids = [...core.ELEMENT_FLOW.map((element) => element.id)];
+  assert.deepEqual(ids, ['madera', 'fuego', 'tierra', 'metal', 'agua']);
+  core.ELEMENT_FLOW.forEach((element, index) => {
+    assert.deepEqual([...core.mixElementColor(index)], [...element.rgb]);
+  });
+  assert.deepEqual([...core.mixElementColor(5)], [...core.mixElementColor(0)]);
+  assert.deepEqual([...core.mixElementColor(-1)], [...core.ELEMENT_FLOW[4].rgb]);
+  // Punto medio entre madera (74, 222, 128) y fuego (251, 85, 60).
+  assert.deepEqual([...core.mixElementColor(0.5)], [163, 154, 94]);
+});
+
+test('getElementFlowColors adelanta un y dos elementos el secundario y el terciario', () => {
+  const start = core.getElementFlowColors(0);
+  assert.deepEqual([...start.primary], [...core.ELEMENT_FLOW[0].rgb]);
+  assert.deepEqual([...start.secondary], [...core.ELEMENT_FLOW[1].rgb]);
+  assert.deepEqual([...start.tertiary], [...core.ELEMENT_FLOW[2].rgb]);
+  const fifth = core.ELEMENT_FLOW_PERIOD_MS / 5;
+  assert.deepEqual([...core.getElementFlowColors(fifth).primary], [...core.ELEMENT_FLOW[1].rgb]);
+  const lap = core.getElementFlowColors(core.ELEMENT_FLOW_PERIOD_MS);
+  assert.deepEqual([...lap.primary], [...start.primary]);
 });

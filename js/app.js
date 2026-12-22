@@ -306,10 +306,24 @@
         savePreferences();
     }
 
+    // Flujo de color del tema «Cinco elementos»: solo corre con ese tema, con
+    // movimiento normal y con la pestaña visible; si no, queda la paleta estática.
+    const elementFlow = Theme.createElementFlow({
+        onPalette: palette => scene.refreshTheme(palette)
+    });
+    function syncElementFlow() {
+        const shouldFlow = state.theme === 'elementos' && !prefersReducedMotion.matches && !document.hidden;
+        const wasRunning = elementFlow.isRunning();
+        if (shouldFlow) elementFlow.start();
+        else if (wasRunning) elementFlow.stop();
+        if (!shouldFlow && wasRunning) scene.refreshTheme(Theme.readThemePalette());
+    }
+
     function applyTheme(nextTheme) {
         state.theme = Core.normalizeTheme(nextTheme);
         Theme.applyThemeAttributes(state.theme);
-        scene.refreshTheme(Theme.readThemePalette());
+        syncElementFlow();
+        if (!elementFlow.isRunning()) scene.refreshTheme(Theme.readThemePalette());
         if (state.etherActive) restartClockUpdates();
         syncControls();
     }
@@ -467,6 +481,7 @@
     prefersReducedMotion.addEventListener('change', () => {
         const reduced = prefersReducedMotion.matches;
         document.documentElement.classList.toggle('reduced-motion', reduced);
+        syncElementFlow();
 
         // Se respetan las preferencias guardadas; si no existen, los toggles
         // parten desactivados en movimiento reducido y activados en modo normal.
@@ -519,6 +534,7 @@
     }
 
     document.addEventListener('visibilitychange', () => {
+        syncElementFlow();
         if (document.hidden) {
             suspendForHiddenPage();
             return;
@@ -533,6 +549,7 @@
     if (document.hidden) {
         document.body.classList.add('page-hidden');
     }
+    syncElementFlow();
     scene.resize();
     scene.ensureEther();
     dial = window.ClockDial.build();

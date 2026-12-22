@@ -11,7 +11,7 @@ Una experiencia visual interactiva de reloj con una estética futurista, mecáni
 - Inclinación interactiva con mouse y pantalla táctil, limitada al escenario del reloj.
 - Animación de ensamblaje del reloj, reproducible desde los controles o con el atajo `R`.
 - Atajos globales de teclado para reconstruir, Lume, pantalla completa e inclinación 3D.
-- Tres paletas de tema (Cian por defecto, Oro y Esmeralda), aplicables en caliente sin recargar también en los canvas; los materiales metálicos del SVG acompañan al tema.
+- Cuatro paletas de tema (Cian por defecto, Oro, Esmeralda y Cinco elementos), aplicables en caliente sin recargar también en los canvas; los materiales metálicos del SVG acompañan al tema. **Cinco elementos** hace fluir los colores de Wu Xing (madera, fuego, tierra, metal y agua) con un anillo giratorio alrededor de la caja y el color de las partículas, y queda en una paleta estática con movimiento reducido.
 - Modo Lume, partículas de éter y lluvia de asteroides con constelaciones zodiacales.
 - Panel de ajustes plegable y accesible para los controles secundarios.
 - Metadatos Open Graph y Twitter Card con imagen de vista previa social.
@@ -78,7 +78,7 @@ La barra inferior muestra la hora digital, la fecha local y las acciones princip
 | Lluvia automática | Activa o desactiva la lluvia de asteroides al inicio de cada minuto (deshabilitada con movimiento reducido). |
 | Pantalla completa | Activa o sale del modo de pantalla completa. |
 | Formato 12 h | Alterna la hora digital entre formato de 24 h (por defecto) y 12 h con a. m./p. m. El atributo `datetime` sigue en ISO de 24 h. |
-| Tema | Selector con las paletas Cian (por defecto), Oro y Esmeralda. También actualiza `meta[name="theme-color"]`. |
+| Tema | Selector con las paletas Cian (por defecto), Oro, Esmeralda y Cinco elementos. También actualiza `meta[name="theme-color"]`. |
 | Formato de fecha | Selector de fecha visible: DD/MM/AAAA (por defecto), AAAA-MM-DD o DD-MM-AAAA. El atributo `datetime` sigue siendo ISO independientemente del formato elegido. |
 
 ### Atajos de teclado
@@ -171,13 +171,14 @@ La suite E2E está dividida por área para localizar rápido qué funcionalidad 
 | `tests/digital-clock.spec.js` | Formato HH:MM:SS, `datetime` ISO, fecha local, alternancia 12/24 h y formatos de fecha configurables. |
 | `tests/settings.spec.js` | Fondo/blur de barra y panel, toggles con `aria-pressed`, diálogo con foco atrapado (incluidos los selectores), cierre, persistencia, restablecimiento con confirmación, sincronización entre pestañas y normalización de preferencias. |
 | `tests/themes.spec.js` | Cambio entre Cian, Oro y Esmeralda en caliente (SVG, materiales, canvas y `theme-color`), persistencia y compatibilidad con preferencias antiguas. |
+| `tests/elements-theme.spec.js` | Tema Cinco elementos: anillo giratorio, flujo de color en canvas, retirada al cambiar de tema, persistencia y paleta estática con movimiento reducido. |
 | `tests/shortcuts.spec.js` | Atajos globales R, L, F y Espacio, modificadores, foco y panel abierto. |
 | `tests/constellations.spec.js` | Región `role=status` solo en disparos manuales, disparo automático por minuto y píxeles de canvas. |
 | `tests/visibility.spec.js` | Pausa al ocultar la pestaña (animaciones, bucles, inclinación y anuncios) y ensamblaje interrumpido. |
 | `tests/tilt.spec.js` | Inclinación 3D solo dentro del escenario, reinicio al salir y gesto táctil. |
 | `tests/reduced-motion.spec.js` | Arranque y toggles con `prefers-reduced-motion: reduce` y salida de ese modo. |
 | `tests/assembly.spec.js` | Reconstrucción completa con DPR 2 y dimensiones de canvas. |
-| `tests/accessibility.spec.js` | Auditoría con `axe-core` (reglas WCAG A/AA) de la vista principal y el panel abierto, en los tres temas. |
+| `tests/accessibility.spec.js` | Auditoría con `axe-core` (reglas WCAG A/AA) de la vista principal y el panel abierto, en los cuatro temas. |
 | `tests/smoke.spec.js` | Prueba mínima multiplataforma (carga, reloj digital, tema y panel) para Chromium, Firefox y WebKit. |
 | `tests/pwa.spec.js` | Solo Chromium: manifiesto, iconos, service worker, recarga sin conexión y ausencia de registro en `file://`. |
 

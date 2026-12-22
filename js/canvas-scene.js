@@ -211,6 +211,7 @@
                     r: 0.9 + Math.random() * 1.9,
                     vx: (Math.random() - 0.5) * 12,
                     vy: -5 - Math.random() * 11,
+                    alpha: alpha.toFixed(2),
                     fillStyle: `rgba(${colors[i % colors.length]}, ${alpha.toFixed(2)})`
                 });
             }
@@ -420,7 +421,16 @@
             asteroidSprites = createAsteroidSprites();
             asteroids.forEach(a => { a.sprite = asteroidSprites[a.spriteIdx]; });
             debris.forEach(p => { p.fillStyle = asteroidSprites[p.spriteIdx].debrisFillStyle; });
-            if (canvasWidth > 0) initEtherMotes();
+            // Las partículas del éter conservan posición y movimiento: solo cambian de
+            // color (el tema «Cinco elementos» llama aquí varias veces por segundo).
+            if (etherMotes.length > 0) {
+                const colors = themePalette.etherColors;
+                etherMotes.forEach((m, i) => {
+                    m.fillStyle = `rgba(${colors[i % colors.length]}, ${m.alpha})`;
+                });
+            } else if (canvasWidth > 0) {
+                initEtherMotes();
+            }
             if (zodiacIdx >= 0) drawConstellation(Core.ZODIAC_CONSTELLATIONS[zodiacIdx]);
         }
 

@@ -36,7 +36,7 @@ const THEME_CASES = [
   },
 ];
 
-test('el selector recorre los tres temas, actualiza SVG, materiales, canvas y persiste', async ({ page }) => {
+test('el selector recorre los temas, actualiza SVG, materiales, canvas y persiste', async ({ page }) => {
   const errors = await openClock(page);
   const html = page.locator('html');
   const metaTheme = page.locator('meta[name="theme-color"]');
@@ -49,7 +49,7 @@ test('el selector recorre los tres temas, actualiza SVG, materiales, canvas y pe
   await page.locator('#btnSettings').click();
   const themeSelect = page.getByLabel('Tema');
   await expect(themeSelect).toHaveValue('cian');
-  await expect(themeSelect.locator('option')).toHaveText(['Cian', 'Oro', 'Esmeralda']);
+  await expect(themeSelect.locator('option')).toHaveText(['Cian', 'Oro', 'Esmeralda', 'Cinco elementos']);
 
   const readThemeStyles = () => page.evaluate(() => {
     const root = getComputedStyle(document.documentElement);
