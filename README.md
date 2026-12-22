@@ -6,18 +6,18 @@ Una experiencia visual interactiva de reloj con una estética futurista, mecáni
 
 ## Características
 
-- Reloj analógico y digital sincronizados con la hora local del dispositivo, con fecha local visible y formato de 24 o 12 horas.
+- Reloj analógico y digital sincronizados con la hora local del dispositivo, con fecha local visible en formato configurable (DD/MM/AAAA, AAAA-MM-DD o DD-MM-AAAA) y hora en 24 o 12 horas.
 - Esfera SVG compuesta por capas con profundidad 3D, engranajes, volante, índices, tornillos y fase lunar.
 - Inclinación interactiva con mouse y pantalla táctil, limitada al escenario del reloj.
 - Animación de ensamblaje del reloj, reproducible desde los controles o con el atajo `R`.
 - Atajos globales de teclado para reconstruir, Lume, pantalla completa e inclinación 3D.
-- Paletas de tema Cian/Violeta (por defecto) y Oro, aplicables en caliente sin recargar también en los canvas.
+- Tres paletas de tema (Cian por defecto, Oro y Esmeralda), aplicables en caliente sin recargar también en los canvas; los materiales metálicos del SVG acompañan al tema.
 - Modo Lume, partículas de éter y lluvia de asteroides con constelaciones zodiacales.
 - Panel de ajustes plegable y accesible para los controles secundarios.
 - Metadatos Open Graph y Twitter Card con imagen de vista previa social.
 - Segundero con movimiento fluido o por saltos.
 - Lluvia automática de asteroides cada minuto, desactivable desde ajustes.
-- Preferencias de los controles persistidas en `localStorage` (incluidos tema y formato horario).
+- Preferencias de los controles persistidas en `localStorage` (incluidos tema, formato horario y formato de fecha).
 - PWA instalable con manifiesto, iconos locales y service worker con precaché versionado para funcionar sin conexión tras la primera visita.
 - Modo de pantalla completa.
 - Diseño adaptable a pantallas pequeñas.
@@ -60,7 +60,7 @@ python -m http.server 8000
 # Abre http://localhost:8000/ en el navegador
 ```
 
-El manifiesto (`manifest.webmanifest`) declara `start_url` y `scope` relativos (`./`), modo `standalone` e iconos de 192×192, 512×512 y 512×512 `maskable` en `icons/`, además del favicon SVG y el icono táctil de Apple.
+El manifiesto (`manifest.webmanifest`) declara `start_url` y `scope` relativos (`./`), modo `standalone` e iconos de 192×192, 512×512 y 512×512 `maskable` en `icons/`, además del favicon SVG y el icono táctil de Apple. Estos iconos, el color del manifiesto y la imagen social se mantienen con la paleta Cian a propósito: son recursos estáticos y la app solo cambia en caliente `data-theme` y `meta[name="theme-color"]`.
 
 ### Controles
 
@@ -78,7 +78,8 @@ La barra inferior muestra la hora digital, la fecha local y las acciones princip
 | Lluvia automática | Activa o desactiva la lluvia de asteroides al inicio de cada minuto (deshabilitada con movimiento reducido). |
 | Pantalla completa | Activa o sale del modo de pantalla completa. |
 | Formato 12 h | Alterna la hora digital entre formato de 24 h (por defecto) y 12 h con a. m./p. m. El atributo `datetime` sigue en ISO de 24 h. |
-| Tema | Alterna la paleta entre Cian/Violeta (por defecto) y Oro. |
+| Tema | Selector con las paletas Cian (por defecto), Oro y Esmeralda. También actualiza `meta[name="theme-color"]`. |
+| Formato de fecha | Selector de fecha visible: DD/MM/AAAA (por defecto), AAAA-MM-DD o DD-MM-AAAA. El atributo `datetime` sigue siendo ISO independientemente del formato elegido. |
 
 ### Atajos de teclado
 
@@ -91,9 +92,9 @@ Los atajos globales se ignoran si el panel de ajustes está abierto, si el foco 
 | `F` | Entra o sale de pantalla completa. |
 | `Espacio` | Activa o pausa la inclinación 3D. |
 
-Las preferencias de estos controles (incluidos tema y formato horario) se guardan en `localStorage` cuando el navegador lo permite. Si el sistema tiene activado reducir movimiento, los controles manuales de inclinación 3D, partículas de éter y segundero fluido pueden activarse igualmente; al desactivar la preferencia del sistema se recuperan las preferencias guardadas. Si no hay ninguna guardada, los toggles parten desactivados en movimiento reducido y activados en modo normal.
+Las preferencias de estos controles (incluidos tema, formato horario y formato de fecha) se guardan en `localStorage` cuando el navegador lo permite. Si el sistema tiene activado reducir movimiento, los controles manuales de inclinación 3D, partículas de éter y segundero fluido pueden activarse igualmente; al desactivar la preferencia del sistema se recuperan las preferencias guardadas. Si no hay ninguna guardada, los toggles parten desactivados en movimiento reducido y activados en modo normal.
 
-El botón **Restablecer preferencias** del panel de ajustes pide una segunda pulsación para confirmar (se cancela al perder el foco, cerrar el panel o tras unos segundos), borra las preferencias guardadas y vuelve a los valores por defecto sin recargar. Los cambios de tema, formato horario y toggles hechos en otra pestaña se aplican automáticamente mediante el evento `storage`. Los datos corruptos o desconocidos se ignoran y las preferencias antiguas siguen siendo válidas.
+El botón **Restablecer preferencias** del panel de ajustes pide una segunda pulsación para confirmar (se cancela al perder el foco, cerrar el panel o tras unos segundos), borra las preferencias guardadas y vuelve a los valores por defecto sin recargar. Los cambios de tema, formato horario, formato de fecha y toggles hechos en otra pestaña se aplican automáticamente mediante el evento `storage`. Los datos corruptos o desconocidos se ignoran y las preferencias antiguas siguen siendo válidas.
 
 ## Desarrollo y pruebas
 
@@ -101,7 +102,7 @@ Las herramientas de desarrollo (ESLint, html-validate, Playwright y axe-core) so
 
 - `index.html`: estructura y marcado.
 - `styles.css`: estilos y fuente Inter incrustada.
-- `js/clock-core.js`: datos y funciones puras expuestas en `window.ClockCore`.
+- `js/clock-core.js`: datos y funciones puras expuestas en `window.ClockCore`; incluye los registros `THEMES` (con `themeColor` para el metadato) y `DATE_FORMATS`, que alimentan los selectores y la lógica de fecha.
 - `js/preferences.js`: lectura, validación y escritura centralizadas de las preferencias (`window.ClockPreferences`, clave `reloj-preferencias-v1`), compartidas por `bootstrap.js` y `app.js`.
 - `js/bootstrap.js`: aplicación temprana del tema y las preferencias visuales antes del primer pintado para evitar parpadeos.
 - `js/pwa.js`: avisos de actualización del service worker, botón de instalación y adaptación al modo standalone (`window.ClockPWA`).
@@ -119,7 +120,7 @@ Las herramientas de desarrollo (ESLint, html-validate, Playwright y axe-core) so
 
 ### Arquitectura y orden de scripts
 
-Todo son scripts clásicos (sin build, módulos ES ni dependencias en ejecución), por lo que la página sigue funcionando desde `file://`. Cada script expone un único namespace en `window` y los módulos con estado se crean con `create(...)` recibiendo sus dependencias; el estado compartido (toggles, formato horario y tema) vive en un objeto de `app.js` que se pasa por referencia. `npm run check:assets` valida que todos los scripts estén referenciados, precacheados y publicados.
+Todo son scripts clásicos (sin build, módulos ES ni dependencias en ejecución), por lo que la página sigue funcionando desde `file://`. Cada script expone un único namespace en `window` y los módulos con estado se crean con `create(...)` recibiendo sus dependencias; el estado compartido (toggles, formatos horario y de fecha, y tema) vive en un objeto de `app.js` que se pasa por referencia. Añadir un tema o un formato de fecha nuevo solo requiere ampliar el registro de `clock-core.js` y, en el caso del tema, sus tokens en `styles.css`. `npm run check:assets` valida que todos los scripts estén referenciados, precacheados y publicados.
 
 Orden de carga en `index.html` (cada script solo usa los anteriores):
 
@@ -166,17 +167,17 @@ La suite E2E está dividida por área para localizar rápido qué funcionalidad 
 
 | Archivo | Qué cubre |
 | --- | --- |
-| `tests/page.spec.js` | Carga inicial, capas del reloj, fuente local, licencia, metadatos sociales, imagen 1200×630 y orden de scripts. |
-| `tests/digital-clock.spec.js` | Formato HH:MM:SS, `datetime` ISO, fecha local y alternancia 12/24 h. |
-| `tests/settings.spec.js` | Fondo/blur de barra y panel, toggles con `aria-pressed`, diálogo con foco atrapado, cierre, persistencia, restablecimiento con confirmación, sincronización entre pestañas y normalización de preferencias. |
-| `tests/themes.spec.js` | Cambio Cian ↔ Oro en caliente (SVG, canvas y `theme-color`), persistencia y compatibilidad con preferencias antiguas. |
+| `tests/page.spec.js` | Carga inicial, capas del reloj, fuente local, licencia, metadatos sociales, imagen 1200×630, orden de scripts y opciones de los selectores generadas desde `ClockCore`. |
+| `tests/digital-clock.spec.js` | Formato HH:MM:SS, `datetime` ISO, fecha local, alternancia 12/24 h y formatos de fecha configurables. |
+| `tests/settings.spec.js` | Fondo/blur de barra y panel, toggles con `aria-pressed`, diálogo con foco atrapado (incluidos los selectores), cierre, persistencia, restablecimiento con confirmación, sincronización entre pestañas y normalización de preferencias. |
+| `tests/themes.spec.js` | Cambio entre Cian, Oro y Esmeralda en caliente (SVG, materiales, canvas y `theme-color`), persistencia y compatibilidad con preferencias antiguas. |
 | `tests/shortcuts.spec.js` | Atajos globales R, L, F y Espacio, modificadores, foco y panel abierto. |
 | `tests/constellations.spec.js` | Región `role=status` solo en disparos manuales, disparo automático por minuto y píxeles de canvas. |
 | `tests/visibility.spec.js` | Pausa al ocultar la pestaña (animaciones, bucles, inclinación y anuncios) y ensamblaje interrumpido. |
 | `tests/tilt.spec.js` | Inclinación 3D solo dentro del escenario, reinicio al salir y gesto táctil. |
 | `tests/reduced-motion.spec.js` | Arranque y toggles con `prefers-reduced-motion: reduce` y salida de ese modo. |
 | `tests/assembly.spec.js` | Reconstrucción completa con DPR 2 y dimensiones de canvas. |
-| `tests/accessibility.spec.js` | Auditoría con `axe-core` (reglas WCAG A/AA) de la vista principal y el panel abierto, en los temas Cian y Oro. |
+| `tests/accessibility.spec.js` | Auditoría con `axe-core` (reglas WCAG A/AA) de la vista principal y el panel abierto, en los tres temas. |
 | `tests/smoke.spec.js` | Prueba mínima multiplataforma (carga, reloj digital, tema y panel) para Chromium, Firefox y WebKit. |
 | `tests/pwa.spec.js` | Solo Chromium: manifiesto, iconos, service worker, recarga sin conexión y ausencia de registro en `file://`. |
 

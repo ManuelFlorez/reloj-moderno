@@ -71,6 +71,25 @@ test('incluye licencia MIT, metadatos sociales e imagen de vista previa 1200x630
   expect(errors).toEqual([]);
 });
 
+test('los selectores de tema y fecha se generan desde el registro de ClockCore', async ({ page }) => {
+  const errors = await openClock(page);
+  await page.locator('#btnSettings').click();
+
+  const expected = await page.evaluate(() => ({
+    themes: window.ClockCore.THEME_IDS.map((id) => [id, window.ClockCore.THEMES[id].label]),
+    dates: window.ClockCore.DATE_FORMAT_IDS.map((id) => [id, window.ClockCore.DATE_FORMATS[id].label]),
+  }));
+  const options = (selector) => page.locator(`${selector} option`)
+    .evaluateAll((nodes) => nodes.map((node) => [node.value, node.textContent]));
+
+  expect(await options('#themeSelect')).toEqual(expected.themes);
+  expect(await options('#dateFormatSelect')).toEqual(expected.dates);
+  await expect(page.getByLabel('Tema')).toBeVisible();
+  await expect(page.getByLabel('Formato de fecha')).toBeVisible();
+
+  expect(errors).toEqual([]);
+});
+
 test('los scripts se cargan en el orden documentado y exponen un namespace acotado', async ({ page }) => {
   const errors = await openClock(page);
 

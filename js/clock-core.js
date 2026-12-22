@@ -17,11 +17,22 @@
 
     const DEFAULT_HOUR_FORMAT = '24';
     const HOUR_FORMATS = Object.freeze(['24', '12']);
+    // Registro único de temas: identidad, etiqueta y color de interfaz. Los
+    // tokens visuales concretos viven en styles.css bajo [data-theme="<id>"].
     const DEFAULT_THEME = 'cian';
     const THEMES = Object.freeze({
         cian: Object.freeze({ id: 'cian', label: 'Cian', themeColor: '#030408' }),
-        oro: Object.freeze({ id: 'oro', label: 'Oro', themeColor: '#060403' })
+        oro: Object.freeze({ id: 'oro', label: 'Oro', themeColor: '#060403' }),
+        esmeralda: Object.freeze({ id: 'esmeralda', label: 'Esmeralda', themeColor: '#030806' })
     });
+    const THEME_IDS = Object.freeze(Object.keys(THEMES));
+    const DEFAULT_DATE_FORMAT = 'dmy';
+    const DATE_FORMATS = Object.freeze({
+        dmy: Object.freeze({ id: 'dmy', label: 'DD/MM/AAAA' }),
+        iso: Object.freeze({ id: 'iso', label: 'AAAA-MM-DD' }),
+        'dmy-dash': Object.freeze({ id: 'dmy-dash', label: 'DD-MM-AAAA' })
+    });
+    const DATE_FORMAT_IDS = Object.freeze(Object.keys(DATE_FORMATS));
 
     // Especificaciones de los engranajes del tren mecánico.
     const GEAR_SPECS = Object.freeze([
@@ -113,7 +124,22 @@
     }
 
     function formatLocalDate(date) {
-        return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+        return formatDate(date, DEFAULT_DATE_FORMAT);
+    }
+
+    // Fecha visible según la preferencia; el atributo datetime siempre usa ISO.
+    function formatDate(date, dateFormat = DEFAULT_DATE_FORMAT) {
+        const format = normalizeDateFormat(dateFormat);
+        const year = date.getFullYear();
+        const month = pad(date.getMonth() + 1);
+        const day = pad(date.getDate());
+        if (format === 'iso') return `${year}-${month}-${day}`;
+        const separator = format === 'dmy-dash' ? '-' : '/';
+        return `${day}${separator}${month}${separator}${year}`;
+    }
+
+    function normalizeDateFormat(value) {
+        return Object.prototype.hasOwnProperty.call(DATE_FORMATS, value) ? value : DEFAULT_DATE_FORMAT;
     }
 
     function normalizeHourFormat(value) {
@@ -125,11 +151,7 @@
     }
 
     function normalizeTheme(value) {
-        return value === 'oro' ? 'oro' : DEFAULT_THEME;
-    }
-
-    function nextTheme(value) {
-        return normalizeTheme(value) === 'cian' ? 'oro' : 'cian';
+        return Object.prototype.hasOwnProperty.call(THEMES, value) ? value : DEFAULT_THEME;
     }
 
     function getConstellationPoints(sign, width, height, padX = 16, padY = 10) {
@@ -152,6 +174,10 @@
         HOUR_FORMATS,
         DEFAULT_THEME,
         THEMES,
+        THEME_IDS,
+        DEFAULT_DATE_FORMAT,
+        DATE_FORMATS,
+        DATE_FORMAT_IDS,
         GEAR_SPECS,
         ZODIAC_CONSTELLATIONS,
         createGearPath,
@@ -162,10 +188,11 @@
         formatIsoDate,
         formatIsoDateTime,
         formatLocalDate,
+        formatDate,
         normalizeHourFormat,
         nextHourFormat,
+        normalizeDateFormat,
         normalizeTheme,
-        nextTheme,
         getConstellationPoints,
         nextConstellationIndex
     });

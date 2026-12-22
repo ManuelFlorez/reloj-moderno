@@ -65,6 +65,9 @@
             <!-- Definiciones SVG compartidas -->
             <svg width="0" height="0" style="position:absolute">
                 <defs>
+                    <!-- Materiales estructurales fijos (identidad del reloj): carbono
+                         forjado, caja DLC y sombras. Los metales que sí acompañan al
+                         tema usan clases y tokens --metal-* de styles.css. -->
                     <pattern id="forgedCarbon" width="16" height="16" patternUnits="userSpaceOnUse">
                         <rect width="16" height="16" fill="#080a0f" />
                         <path d="M 0,0 L 8,0 L 8,8 L 0,8 Z" fill="#141822" />
@@ -81,28 +84,28 @@
                     </radialGradient>
 
                     <linearGradient id="brushedSilver" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#f8fafc" />
-                        <stop offset="38%" stop-color="#94a3b8" />
-                        <stop offset="74%" stop-color="#475569" />
-                        <stop offset="100%" stop-color="#1e293b" />
+                        <stop offset="0%" class="stop-metal-silver-1" />
+                        <stop offset="38%" class="stop-metal-silver-2" />
+                        <stop offset="74%" class="stop-metal-silver-3" />
+                        <stop offset="100%" class="stop-metal-silver-4" />
                     </linearGradient>
 
                     <linearGradient id="graphiteBridge" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#475569" />
-                        <stop offset="48%" stop-color="#222936" />
-                        <stop offset="100%" stop-color="#0d1118" />
+                        <stop offset="0%" class="stop-metal-graphite-1" />
+                        <stop offset="48%" class="stop-metal-graphite-2" />
+                        <stop offset="100%" class="stop-metal-graphite-3" />
                     </linearGradient>
 
                     <linearGradient id="gearTitanium" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#cbd5e1" />
-                        <stop offset="48%" stop-color="#64748b" />
-                        <stop offset="100%" stop-color="#1e293b" />
+                        <stop offset="0%" class="stop-metal-gear-1" />
+                        <stop offset="48%" class="stop-metal-gear-2" />
+                        <stop offset="100%" class="stop-metal-gear-3" />
                     </linearGradient>
 
                     <linearGradient id="gearGoldPale" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#f6e09e" />
-                        <stop offset="50%" stop-color="#b89552" />
-                        <stop offset="100%" stop-color="#4d3b19" />
+                        <stop offset="0%" class="stop-metal-gold-1" />
+                        <stop offset="50%" class="stop-metal-gold-2" />
+                        <stop offset="100%" class="stop-metal-gold-3" />
                     </linearGradient>
 
                     <radialGradient id="coreEnergyGrad" cx="50%" cy="50%" r="50%">
@@ -357,9 +360,16 @@
             <span>Formato 12 h</span>
         </button>
 
-        <button type="button" class="ctrl-btn" id="btnTheme" title="Cambiar paleta de color">
-            <span id="themeLabel">Tema: Cian</span>
-        </button>
+        <!-- Los temas y formatos se generan desde ClockCore (registro único). -->
+        <div class="settings-field">
+            <label class="settings-label" for="themeSelect">Tema</label>
+            <select class="settings-select" id="themeSelect"></select>
+        </div>
+
+        <div class="settings-field">
+            <label class="settings-label" for="dateFormatSelect">Formato de fecha</label>
+            <select class="settings-select" id="dateFormatSelect"></select>
+        </div>
 
         <button type="button" class="ctrl-btn active-cyan" id="btnUpdateSettings" title="Activar la nueva versión y recargar" hidden>
             <span>Actualizar aplicación</span>

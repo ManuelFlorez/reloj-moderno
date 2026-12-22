@@ -68,7 +68,7 @@
                 y1: 400 + Math.sin(a) * 260,
                 x2: 400 + Math.cos(a) * 250,
                 y2: 400 + Math.sin(a) * 250,
-                stroke: 'rgba(148, 163, 184, 0.5)',
+                class: 'dial-minute-tick',
                 'stroke-width': 1.2,
                 'stroke-linecap': 'round'
             }));

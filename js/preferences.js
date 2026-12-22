@@ -38,6 +38,7 @@
 
         const preferences = {
             hourFormat: Core.normalizeHourFormat(data.hourFormat),
+            dateFormat: Core.normalizeDateFormat(data.dateFormat),
             theme: Core.normalizeTheme(data.theme)
         };
         for (const key of BOOLEAN_KEYS) {
@@ -80,6 +81,7 @@
             if (typeof state[key] === 'boolean') data[key] = state[key];
         }
         data.hourFormat = Core.normalizeHourFormat(state.hourFormat);
+        data.dateFormat = Core.normalizeDateFormat(state.dateFormat);
         data.theme = Core.normalizeTheme(state.theme);
         try {
             storage.setItem(STORAGE_KEY, JSON.stringify(data));

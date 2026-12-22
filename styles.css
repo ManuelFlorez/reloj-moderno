@@ -62,6 +62,21 @@
     --surface-rgb: 24, 30, 44;
     --surface-hover-rgb: 34, 44, 62;
     --border-rgb: 148, 163, 184;
+    /* Materiales tokenizados: los temas pueden teñir el metal sin tocar el SVG. */
+    --metal-silver-1: #f8fafc;
+    --metal-silver-2: #94a3b8;
+    --metal-silver-3: #475569;
+    --metal-silver-4: #1e293b;
+    --metal-graphite-1: #475569;
+    --metal-graphite-2: #222936;
+    --metal-graphite-3: #0d1118;
+    --metal-gear-1: #cbd5e1;
+    --metal-gear-2: #64748b;
+    --metal-gear-3: #1e293b;
+    --metal-gold-1: #f6e09e;
+    --metal-gold-2: #b89552;
+    --metal-gold-3: #4d3b19;
+    --metal-tick: rgba(148, 163, 184, 0.5);
     /* Fallback antes de que JS mida la barra de controles (se sobrescribe con --controls-h) */
     --controls-h: 96px;
 }
@@ -104,6 +119,57 @@
     --border-rgb: 196, 160, 105;
 }
 
+/* Tercera paleta: verdes y turquesas. Los metales se tiñen ligeramente para
+   integrarse con el fondo, salvo los acentos dorados que se mantienen. */
+:root[data-theme="esmeralda"] {
+    --accent-primary: #34d399;
+    --accent-primary-soft: #6ee7b7;
+    --accent-primary-pale: #d1fae5;
+    --accent-primary-ice: #ecfdf5;
+    --accent-primary-ink: #022c22;
+    --accent-primary-rgb: 52, 211, 153;
+    --accent-primary-light-rgb: 110, 231, 183;
+    --accent-primary-pale-rgb: 209, 250, 229;
+    --accent-secondary: #5eead4;
+    --accent-secondary-soft: #99f6e4;
+    --accent-secondary-deep: #134e4a;
+    --accent-secondary-mid: #0f766e;
+    --accent-secondary-ink: #f0fdfa;
+    --accent-secondary-pale: #ccfbf1;
+    --accent-secondary-dark: #042f2e;
+    --accent-secondary-rgb: 94, 234, 212;
+    --accent-secondary-pale-rgb: 204, 251, 241;
+    --accent-tertiary: #a7f3d0;
+    --accent-tertiary-rgb: 167, 243, 208;
+    --accent-lume: #bbf7d0;
+    --text-strong: #f0fdf4;
+    --text-primary: #d1fae5;
+    --text-muted: #a7c4b5;
+    --text-readout: #ecfdf5;
+    --text-cool: rgba(230, 255, 244, 0.92);
+    --bg-obsidian: #030806;
+    --bg-deep-rgb: 12, 35, 27;
+    --bg-deep-mid-rgb: 6, 15, 11;
+    --bg-deep-end: #020504;
+    --vignette-rgb: 2, 10, 7;
+    --vignette-end-rgb: 0, 3, 2;
+    --panel-rgb: 8, 20, 15;
+    --surface-rgb: 18, 40, 32;
+    --surface-hover-rgb: 27, 58, 46;
+    --border-rgb: 134, 180, 158;
+    --metal-silver-1: #f2fbf6;
+    --metal-silver-2: #a3bdb0;
+    --metal-silver-3: #527565;
+    --metal-silver-4: #223b32;
+    --metal-graphite-1: #3f5a4d;
+    --metal-graphite-2: #1d2c25;
+    --metal-graphite-3: #0a110d;
+    --metal-gear-1: #d7f5e4;
+    --metal-gear-2: #6fa88c;
+    --metal-gear-3: #1e3a2e;
+    --metal-tick: rgba(148, 190, 168, 0.5);
+}
+
 /* Clases SVG que consumen los tokens del tema activo. */
 .svg-accent-fill { fill: var(--accent-primary); }
 .svg-accent-stroke { stroke: var(--accent-primary); }
@@ -132,6 +198,22 @@
 .stop-secondary-dark { stop-color: var(--accent-secondary-dark); }
 .stop-sapphire-primary { stop-color: rgba(var(--accent-primary-light-rgb), 0.16); }
 .stop-sapphire-secondary { stop-color: rgba(var(--accent-secondary-rgb), 0.05); }
+
+/* Paradas de los materiales tokenizados: los temas pueden teñirlos desde CSS. */
+.stop-metal-silver-1 { stop-color: var(--metal-silver-1); }
+.stop-metal-silver-2 { stop-color: var(--metal-silver-2); }
+.stop-metal-silver-3 { stop-color: var(--metal-silver-3); }
+.stop-metal-silver-4 { stop-color: var(--metal-silver-4); }
+.stop-metal-graphite-1 { stop-color: var(--metal-graphite-1); }
+.stop-metal-graphite-2 { stop-color: var(--metal-graphite-2); }
+.stop-metal-graphite-3 { stop-color: var(--metal-graphite-3); }
+.stop-metal-gear-1 { stop-color: var(--metal-gear-1); }
+.stop-metal-gear-2 { stop-color: var(--metal-gear-2); }
+.stop-metal-gear-3 { stop-color: var(--metal-gear-3); }
+.stop-metal-gold-1 { stop-color: var(--metal-gold-1); }
+.stop-metal-gold-2 { stop-color: var(--metal-gold-2); }
+.stop-metal-gold-3 { stop-color: var(--metal-gold-3); }
+.dial-minute-tick { stroke: var(--metal-tick); }
 .stop-transparent { stop-color: rgba(255, 255, 255, 0); }
 
 html {
@@ -438,6 +520,48 @@ body.lume-active .lume-violet {
     display: none;
 }
 
+/* Selectores de tema y formato de fecha: mismo lenguaje visual que los botones. */
+.settings-field {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 2px 2px 0;
+}
+
+.settings-label {
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+}
+
+.settings-select {
+    flex: 1;
+    max-width: 62%;
+    min-height: 34px;
+    padding: 7px 10px;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.78rem;
+    color: var(--text-primary);
+    background: rgba(var(--surface-rgb), 0.68);
+    border: 1px solid rgba(var(--border-rgb), 0.22);
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.settings-select:hover {
+    color: var(--text-strong);
+    border-color: rgba(var(--accent-primary-rgb), 0.65);
+    background: rgba(var(--surface-hover-rgb), 0.9);
+}
+
+.settings-select:focus-visible {
+    outline: 2px solid var(--accent-primary-soft);
+    outline-offset: 2px;
+}
+
 .ctrl-btn[hidden],
 .pwa-banner[hidden] {
     display: none;
@@ -656,6 +780,9 @@ body.lume-active .lume-violet {
         min-height: 44px;
         min-width: 44px;
         padding: 8px 12px;
+    }
+    .settings-select {
+        min-height: 44px;
     }
 }
 

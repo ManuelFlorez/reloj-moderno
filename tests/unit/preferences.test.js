@@ -46,7 +46,7 @@ test('los valores por defecto activan efectos salvo con movimiento reducido y el
 });
 
 test('parsePreferences ignora de forma segura datos corruptos, desconocidos o de otro tipo', () => {
-  const defaults = { hourFormat: '24', theme: 'cian' };
+  const defaults = { hourFormat: '24', dateFormat: 'dmy', theme: 'cian' };
   for (const raw of [null, undefined, '', '{no es json', '[]', '42', 'null', '"texto"', true, []]) {
     assert.deepEqual({ ...preferences.parsePreferences(raw) }, defaults, String(raw));
   }
@@ -62,15 +62,17 @@ test('parsePreferences acepta preferencias antiguas sin tema ni formato horario'
   }));
   assert.equal(parsed.theme, 'cian');
   assert.equal(parsed.hourFormat, '24');
+  assert.equal(parsed.dateFormat, 'dmy');
   assert.equal(parsed.etherActive, false);
   assert.equal(parsed.lumeActive, true);
   assert.equal('sweepMode' in parsed, true);
 });
 
-test('parsePreferences conserva tema y formato válidos', () => {
-  const parsed = preferences.parsePreferences('{"theme":"oro","hourFormat":"12"}');
-  assert.equal(parsed.theme, 'oro');
+test('parsePreferences conserva tema, formato horario y formato de fecha válidos', () => {
+  const parsed = preferences.parsePreferences('{"theme":"esmeralda","hourFormat":"12","dateFormat":"iso"}');
+  assert.equal(parsed.theme, 'esmeralda');
   assert.equal(parsed.hourFormat, '12');
+  assert.equal(parsed.dateFormat, 'iso');
 });
 
 test('resolveToggles aplica los valores guardados y completa el resto con los de por defecto', () => {
@@ -92,6 +94,7 @@ test('write y read hacen un viaje de ida y vuelta y descartan claves desconocida
     lumeActive: true,
     autoAsteroids: false,
     hourFormat: '12',
+    dateFormat: 'dmy-dash',
     theme: 'oro',
     intrusa: 'x',
   }, storage);
@@ -100,6 +103,7 @@ test('write y read hacen un viaje de ida y vuelta y descartan claves desconocida
   assert.equal('intrusa' in raw, false);
   assert.deepEqual({ ...preferences.readPreferences(storage) }, {
     hourFormat: '12',
+    dateFormat: 'dmy-dash',
     theme: 'oro',
     is3DActive: false,
     etherActive: true,
@@ -114,7 +118,7 @@ test('clearPreferences restablece los valores por defecto', () => {
   assert.equal(preferences.readPreferences(storage).theme, 'oro');
   assert.equal(preferences.clearPreferences(storage), true);
   assert.equal(storage.getItem(KEY), null);
-  assert.deepEqual({ ...preferences.readPreferences(storage) }, { hourFormat: '24', theme: 'cian' });
+  assert.deepEqual({ ...preferences.readPreferences(storage) }, { hourFormat: '24', dateFormat: 'dmy', theme: 'cian' });
 });
 
 test('sin almacenamiento disponible o si falla, devuelve valores por defecto sin lanzar', () => {
@@ -123,10 +127,10 @@ test('sin almacenamiento disponible o si falla, devuelve valores por defecto sin
     setItem() { throw new Error('cuota'); },
     removeItem() { throw new Error('bloqueado'); },
   };
-  assert.deepEqual({ ...preferences.readPreferences(broken) }, { hourFormat: '24', theme: 'cian' });
+  assert.deepEqual({ ...preferences.readPreferences(broken) }, { hourFormat: '24', dateFormat: 'dmy', theme: 'cian' });
   assert.equal(preferences.writePreferences({ theme: 'oro' }, broken), false);
   assert.equal(preferences.clearPreferences(broken), false);
   assert.equal(preferences.writePreferences({ theme: 'oro' }, null), false);
   assert.equal(preferences.clearPreferences(null), false);
-  assert.deepEqual({ ...preferences.readPreferences(null) }, { hourFormat: '24', theme: 'cian' });
+  assert.deepEqual({ ...preferences.readPreferences(null) }, { hourFormat: '24', dateFormat: 'dmy', theme: 'cian' });
 });
