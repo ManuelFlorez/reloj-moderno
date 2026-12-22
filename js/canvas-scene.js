@@ -1,0 +1,434 @@
+// Escena de canvas: partículas de éter, lluvia de asteroides y constelaciones zodiacales.
+// Script clásico (window.ClockScene). Recibe el estado compartido y la paleta del tema.
+(function (root) {
+    'use strict';
+
+    const Core = root.ClockCore;
+    const MAX_CANVAS_DPR = 2;
+    const ETHER_MOTE_DIVISOR = 40000;
+    const ETHER_MOTE_MIN = 12;
+    const ETHER_MOTE_MAX = 42;
+    const SHOWER_DURATION_MS = 7000;
+
+    // state: toggles compartidos (usa state.etherActive); palette: tokens del tema activo;
+    // requestUpdate: reprograma el bucle del reloj cuando hay partículas nuevas.
+    function create({ state, palette, prefersReducedMotion, requestUpdate }) {
+        let themePalette = palette;
+
+        // Constelaciones Zodiacales (Esquina superior derecha, rotan 1 por cada lluvia de asteroides)
+        let zodiacIdx = -1;
+        const zodiacOverlay = document.getElementById('zodiacOverlay');
+        const zodiacNameEl = document.getElementById('zodiacName');
+        const constellationStatus = document.getElementById('constellationStatus');
+        const cCanvas = document.getElementById('constellationCanvas');
+        const cCtx = cCanvas.getContext('2d');
+        const CONSTELLATION_W = 190;
+        const CONSTELLATION_H = 150;
+        let constellationAnnounceTimer = null;
+
+        // Región role="status" persistente: se limpia y se rellena en un tick
+        // posterior para que el lector de pantalla detecte el cambio.
+        function announceConstellation(name) {
+            if (constellationAnnounceTimer !== null) {
+                clearTimeout(constellationAnnounceTimer);
+            }
+            constellationStatus.textContent = '';
+            constellationAnnounceTimer = setTimeout(() => {
+                constellationAnnounceTimer = null;
+                constellationStatus.textContent = `Constelación ${name} activada`;
+            }, 60);
+        }
+
+        function configureConstellationCanvas() {
+            cCanvas.width = Math.round(CONSTELLATION_W * canvasDpr);
+            cCanvas.height = Math.round(CONSTELLATION_H * canvasDpr);
+            cCtx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+            if (zodiacIdx >= 0) drawConstellation(Core.ZODIAC_CONSTELLATIONS[zodiacIdx]);
+        }
+
+        function drawConstellation(sign) {
+            const w = CONSTELLATION_W;
+            const h = CONSTELLATION_H;
+            cCtx.clearRect(0, 0, w, h);
+
+            const padX = 16;
+            const padY = 10;
+            const pts = Core.getConstellationPoints(sign, w, h, padX, padY);
+
+            // Líneas de conexión sutiles con los colores del tema activo
+            const palette = themePalette.constellation;
+            const lineGrad = cCtx.createLinearGradient(0, 0, w, h);
+            lineGrad.addColorStop(0, `rgba(${palette.primary}, 0.68)`);
+            lineGrad.addColorStop(0.55, `rgba(${palette.secondary}, 0.65)`);
+            lineGrad.addColorStop(1, `rgba(${palette.tertiary}, 0.68)`);
+
+            cCtx.strokeStyle = lineGrad;
+            cCtx.lineWidth = 1.25;
+            cCtx.beginPath();
+            sign.lines.forEach(([a, b]) => {
+                cCtx.moveTo(pts[a].x, pts[a].y);
+                cCtx.lineTo(pts[b].x, pts[b].y);
+            });
+            cCtx.stroke();
+
+            // Nodos de estrellas brillantes
+            pts.forEach((p, idx) => {
+                const r = idx % 2 === 0 ? 3.2 : 2.3;
+                const halo = cCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3.8);
+                halo.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+                halo.addColorStop(0.35, idx % 2 === 0
+                    ? `rgba(${palette.primary}, 0.5)`
+                    : `rgba(${palette.secondary}, 0.45)`);
+                halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                cCtx.fillStyle = halo;
+                cCtx.beginPath();
+                cCtx.arc(p.x, p.y, r * 3.8, 0, Math.PI * 2);
+                cCtx.fill();
+
+                cCtx.fillStyle = '#ffffff';
+                cCtx.beginPath();
+                cCtx.arc(p.x, p.y, r * 0.7, 0, Math.PI * 2);
+                cCtx.fill();
+            });
+
+            zodiacNameEl.textContent = sign.name;
+        }
+
+        // Lluvia de asteroides detrás del reloj 3D (~7 segundos)
+        const asteroidCanvas = document.getElementById('asteroidCanvas');
+        const aCtx = asteroidCanvas.getContext('2d');
+        const etherCanvas = document.getElementById('etherCanvas');
+        const eCtx = etherCanvas.getContext('2d');
+        let asteroids = [];
+        let debris = [];
+        let etherMotes = [];
+        let showerHideTimer = null;
+        let asteroidSpawnTimers = [];
+        let canvasWidth = 0;
+        let canvasHeight = 0;
+        let canvasDpr = 0;
+
+        const HALO_SPRITE_SIZE = 128;
+        const TRAIL_SPRITE_WIDTH = 256;
+        const TRAIL_SPRITE_HEIGHT = 32;
+        const TRAIL_HEAD_X = TRAIL_SPRITE_HEIGHT / 4;
+
+        // Sprites reutilizables: evitan crear gradientes y cadenas de color en cada frame.
+        function createAsteroidSprites(palettes = themePalette.asteroidPalettes) {
+            return palettes.map(palette => {
+                const halo = document.createElement('canvas');
+                halo.width = HALO_SPRITE_SIZE;
+                halo.height = HALO_SPRITE_SIZE;
+                const hCtx = halo.getContext('2d');
+                const hr = HALO_SPRITE_SIZE / 2;
+                const haloGrad = hCtx.createRadialGradient(hr, hr, 0, hr, hr, hr);
+                haloGrad.addColorStop(0, `rgba(${palette.core}, 0.85)`);
+                haloGrad.addColorStop(0.35, `rgba(${palette.trail}, 0.32)`);
+                haloGrad.addColorStop(1, `rgba(${palette.trail}, 0)`);
+                hCtx.fillStyle = haloGrad;
+                hCtx.fillRect(0, 0, HALO_SPRITE_SIZE, HALO_SPRITE_SIZE);
+
+                const trail = document.createElement('canvas');
+                trail.width = TRAIL_SPRITE_WIDTH;
+                trail.height = TRAIL_SPRITE_HEIGHT;
+                const tCtx = trail.getContext('2d');
+                const lineGrad = tCtx.createLinearGradient(TRAIL_HEAD_X, 0, TRAIL_SPRITE_WIDTH, 0);
+                lineGrad.addColorStop(0, `rgba(${palette.core}, 0.95)`);
+                lineGrad.addColorStop(0.28, `rgba(${palette.trail}, 0.62)`);
+                lineGrad.addColorStop(1, `rgba(${palette.trail}, 0)`);
+                tCtx.strokeStyle = lineGrad;
+                tCtx.lineWidth = TRAIL_SPRITE_HEIGHT / 2;
+                tCtx.lineCap = 'round';
+                tCtx.beginPath();
+                tCtx.moveTo(TRAIL_HEAD_X, TRAIL_SPRITE_HEIGHT / 2);
+                tCtx.lineTo(TRAIL_SPRITE_WIDTH, TRAIL_SPRITE_HEIGHT / 2);
+                tCtx.stroke();
+
+                return {
+                    halo,
+                    trail,
+                    coreFillStyle: `rgba(${palette.core}, 0.96)`,
+                    debrisFillStyle: `rgb(${palette.trail})`
+                };
+            });
+        }
+
+        let asteroidSprites = createAsteroidSprites();
+
+        function clearAsteroidSpawnTimers() {
+            asteroidSpawnTimers.forEach(timer => clearTimeout(timer));
+            asteroidSpawnTimers = [];
+        }
+
+        function stopAsteroidShower() {
+            clearAsteroidSpawnTimers();
+            asteroids = [];
+            debris = [];
+            aCtx.clearRect(0, 0, canvasWidth, canvasHeight);
+            if (showerHideTimer !== null) clearTimeout(showerHideTimer);
+            showerHideTimer = null;
+            if (constellationAnnounceTimer !== null) {
+                clearTimeout(constellationAnnounceTimer);
+                constellationAnnounceTimer = null;
+            }
+            constellationStatus.textContent = '';
+            zodiacOverlay.classList.remove('visible');
+            document.getElementById('btnAsteroids').classList.remove('active-cyan');
+        }
+
+        function resizeCanvas() {
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            const dpr = Math.min(window.devicePixelRatio || 1, MAX_CANVAS_DPR);
+            if (width === canvasWidth && height === canvasHeight && dpr === canvasDpr) return;
+
+            canvasWidth = width;
+            canvasHeight = height;
+            canvasDpr = dpr;
+
+            [asteroidCanvas, etherCanvas].forEach(canvas => {
+                canvas.width = Math.round(width * dpr);
+                canvas.height = Math.round(height * dpr);
+            });
+            aCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            eCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            configureConstellationCanvas();
+            if (etherMotes.length > 0) initEtherMotes();
+        }
+
+        function initEtherMotes() {
+            etherMotes = [];
+            const count = Math.min(
+                ETHER_MOTE_MAX,
+                Math.max(ETHER_MOTE_MIN, Math.round(canvasWidth * canvasHeight / ETHER_MOTE_DIVISOR))
+            );
+            const colors = themePalette.etherColors;
+            for (let i = 0; i < count; i++) {
+                const alpha = 0.22 + Math.random() * 0.52;
+                etherMotes.push({
+                    x: Math.random() * canvasWidth,
+                    y: Math.random() * canvasHeight,
+                    r: 0.9 + Math.random() * 1.9,
+                    vx: (Math.random() - 0.5) * 12,
+                    vy: -5 - Math.random() * 11,
+                    fillStyle: `rgba(${colors[i % colors.length]}, ${alpha.toFixed(2)})`
+                });
+            }
+        }
+
+        function updateEther(dt) {
+            if (!state.etherActive) return;
+            eCtx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+            etherMotes.forEach(m => {
+                m.x += m.vx * dt;
+                m.y += m.vy * dt;
+
+                if (m.y < -12) {
+                    m.y = canvasHeight + 12;
+                    m.x = Math.random() * canvasWidth;
+                }
+                if (m.x < -12) m.x = canvasWidth + 12;
+                if (m.x > canvasWidth + 12) m.x = -12;
+
+                eCtx.beginPath();
+                eCtx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+                eCtx.fillStyle = m.fillStyle;
+                eCtx.fill();
+            });
+        }
+
+        function spawnAsteroid(delayMs) {
+            const timer = setTimeout(() => {
+                asteroidSpawnTimers = asteroidSpawnTimers.filter(spawnTimer => spawnTimer !== timer);
+                const w = canvasWidth;
+                const h = canvasHeight;
+                const fromTop = Math.random() < 0.65;
+                const startX = fromTop ? Math.random() * (w * 0.9) - w * 0.1 : -80 - Math.random() * 100;
+                const startY = fromTop ? -80 - Math.random() * 100 : Math.random() * (h * 0.45) - 60;
+
+                const angle = (Math.PI / 4) + (Math.random() - 0.5) * 0.22;
+                const speed = 340 + Math.random() * 340;
+                const size = 2.6 + Math.random() * 4.4;
+                const spriteIdx = Math.floor(Math.random() * asteroidSprites.length);
+                const sprite = asteroidSprites[spriteIdx];
+
+                const vertices = [];
+                const vCount = 6 + Math.floor(Math.random() * 3);
+                for (let i = 0; i < vCount; i++) {
+                    const va = (i / vCount) * Math.PI * 2;
+                    const vr = size * (0.68 + Math.random() * 0.45);
+                    vertices.push({ x: Math.cos(va) * vr, y: Math.sin(va) * vr });
+                }
+
+                asteroids.push({
+                    x: startX, y: startY,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    size,
+                    trailLen: 115 + Math.random() * 185,
+                    rotation: Math.random() * Math.PI * 2,
+                    rotSpeed: (Math.random() - 0.5) * 4.5,
+                    spriteIdx, sprite, vertices
+                });
+                requestUpdate();
+            }, delayMs);
+            asteroidSpawnTimers.push(timer);
+        }
+
+        function triggerAsteroidShower(manual = false) {
+            // Evitar oleadas solapadas: cancelar los envíos pendientes de la anterior
+            clearAsteroidSpawnTimers();
+
+            // Rotar secuencialmente a la siguiente constelación zodiacal
+            zodiacIdx = Core.nextConstellationIndex(zodiacIdx);
+            const sign = Core.ZODIAC_CONSTELLATIONS[zodiacIdx];
+            drawConstellation(sign);
+            zodiacOverlay.classList.add('visible');
+
+            // Anunciar a lectores de pantalla solo cuando el usuario lo pide;
+            // los disparos automáticos no tocan la región de estado.
+            if (manual) announceConstellation(sign.name);
+
+            const btn = document.getElementById('btnAsteroids');
+            if (btn) btn.classList.add('active-cyan');
+
+            // Con movimiento reducido se muestra la constelación sin lanzar asteroides
+            if (!prefersReducedMotion.matches) {
+                // Generar oleada de asteroides distribuida en ~5.2s (total en pantalla ~7s)
+                const count = 12 + Math.floor(Math.random() * 5);
+                for (let i = 0; i < count; i++) {
+                    spawnAsteroid(i * (260 + Math.random() * 200));
+                }
+            }
+
+            if (showerHideTimer) clearTimeout(showerHideTimer);
+            showerHideTimer = setTimeout(() => {
+                zodiacOverlay.classList.remove('visible');
+                if (btn) btn.classList.remove('active-cyan');
+                showerHideTimer = null;
+            }, SHOWER_DURATION_MS);
+        }
+
+        function updateAsteroids(dt) {
+            aCtx.clearRect(0, 0, canvasWidth, canvasHeight);
+            if (asteroids.length === 0 && debris.length === 0) return;
+
+            for (let i = asteroids.length - 1; i >= 0; i--) {
+                const a = asteroids[i];
+                a.x += a.vx * dt;
+                a.y += a.vy * dt;
+                a.rotation += a.rotSpeed * dt;
+
+                if (Math.random() < 0.45) {
+                    debris.push({
+                        x: a.x + (Math.random() - 0.5) * a.size * 1.4,
+                        y: a.y + (Math.random() - 0.5) * a.size * 1.4,
+                        vx: -a.vx * (0.04 + Math.random() * 0.08) + (Math.random() - 0.5) * 32,
+                        vy: -a.vy * (0.04 + Math.random() * 0.08) + (Math.random() - 0.5) * 32,
+                        r: 0.7 + Math.random() * 1.4,
+                        life: 0.45 + Math.random() * 0.5,
+                        maxLife: 0.95,
+                        spriteIdx: a.spriteIdx,
+                        fillStyle: a.sprite.debrisFillStyle
+                    });
+                }
+
+                const mag = Math.hypot(a.vx, a.vy) || 1;
+                const tailX = a.x - (a.vx / mag) * a.trailLen;
+                const tailY = a.y - (a.vy / mag) * a.trailLen;
+
+                const haloRadius = a.size * 4.2;
+                const trailScale = a.trailLen / (TRAIL_SPRITE_WIDTH - TRAIL_HEAD_X);
+                const trailHeight = a.size * 2.3;
+                const tailAngle = Math.atan2(-a.vy, -a.vx);
+
+                aCtx.save();
+                aCtx.translate(a.x, a.y);
+                aCtx.rotate(tailAngle);
+                aCtx.drawImage(
+                    a.sprite.trail,
+                    -TRAIL_HEAD_X * trailScale,
+                    -trailHeight / 2,
+                    TRAIL_SPRITE_WIDTH * trailScale,
+                    trailHeight
+                );
+
+                // El halo es radial: dibujarlo tras la estela conserva el orden original.
+                aCtx.drawImage(
+                    a.sprite.halo,
+                    -haloRadius,
+                    -haloRadius,
+                    haloRadius * 2,
+                    haloRadius * 2
+                );
+
+                aCtx.rotate(a.rotation - tailAngle);
+                aCtx.beginPath();
+                a.vertices.forEach((v, idx) => idx === 0 ? aCtx.moveTo(v.x, v.y) : aCtx.lineTo(v.x, v.y));
+                aCtx.closePath();
+                aCtx.fillStyle = a.sprite.coreFillStyle;
+                aCtx.fill();
+                aCtx.restore();
+
+                if (tailX > canvasWidth + 60 || tailY > canvasHeight + 60) {
+                    asteroids.splice(i, 1);
+                }
+            }
+
+            if (debris.length > 0) {
+                aCtx.save();
+                for (let i = debris.length - 1; i >= 0; i--) {
+                    const p = debris[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.life -= dt;
+                    if (p.life <= 0) { debris.splice(i, 1); continue; }
+                    aCtx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                    aCtx.beginPath();
+                    aCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    aCtx.fillStyle = p.fillStyle;
+                    aCtx.fill();
+                }
+                aCtx.restore();
+            }
+        }
+
+        function ensureEther() {
+            if (state.etherActive && etherMotes.length === 0) initEtherMotes();
+        }
+
+        function setEtherVisible(visible) {
+            etherCanvas.style.opacity = visible ? '1' : '0';
+            if (!visible) eCtx.clearRect(0, 0, canvasWidth, canvasHeight);
+        }
+
+        function hasParticles() {
+            return asteroids.length > 0 || debris.length > 0;
+        }
+
+        // Cambio de tema: regenera sprites y partículas con la paleta nueva.
+        function refreshTheme(nextPalette) {
+            themePalette = nextPalette;
+            asteroidSprites = createAsteroidSprites();
+            asteroids.forEach(a => { a.sprite = asteroidSprites[a.spriteIdx]; });
+            debris.forEach(p => { p.fillStyle = asteroidSprites[p.spriteIdx].debrisFillStyle; });
+            if (canvasWidth > 0) initEtherMotes();
+            if (zodiacIdx >= 0) drawConstellation(Core.ZODIAC_CONSTELLATIONS[zodiacIdx]);
+        }
+
+        return Object.freeze({
+            resize: resizeCanvas,
+            ensureEther,
+            setEtherVisible,
+            updateEther,
+            updateAsteroids,
+            triggerShower: triggerAsteroidShower,
+            stopShower: stopAsteroidShower,
+            hasParticles,
+            refreshTheme
+        });
+    }
+
+    root.ClockScene = Object.freeze({ create });
+})(globalThis);
