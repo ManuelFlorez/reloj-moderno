@@ -19,12 +19,18 @@ test('carga, muestra el reloj digital y cambia de tema desde los ajustes', async
   await page.locator('#btnSettings').click();
   const panel = page.locator('#settingsPanel');
   await expect(panel).toBeVisible();
-  await expect(page.locator('#btnTheme')).toContainText('Tema: Cian');
+  const themeSelect = page.getByLabel('Tema');
+  await expect(themeSelect).toHaveValue('cian');
+  await expect(themeSelect.locator('option')).toHaveText(['Cian', 'Oro', 'Esmeralda']);
 
-  await page.locator('#btnTheme').click();
+  await themeSelect.selectOption('oro');
   await expect(html).toHaveAttribute('data-theme', 'oro');
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#060403');
-  await expect(page.locator('#btnTheme')).toContainText('Tema: Oro');
+  await expect(themeSelect).toHaveValue('oro');
+
+  // El formato de fecha también vive en el panel y no altera el datetime ISO.
+  await page.getByLabel('Formato de fecha').selectOption('iso');
+  await expect(page.locator('#digitalDate')).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
 
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();

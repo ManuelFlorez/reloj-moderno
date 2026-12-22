@@ -52,7 +52,7 @@ test('la vista principal y el panel de ajustes superan la auditoría WCAG A/AA',
   expect(await auditPage(page)).toEqual([]);
 });
 
-test('los temas Cian y Oro mantienen la accesibilidad en la vista principal y el panel', async ({ page }) => {
+test('los tres temas mantienen la accesibilidad en la vista principal y el panel', async ({ page }) => {
   const errors = await openClock(page);
   const html = page.locator('html');
 
@@ -60,13 +60,19 @@ test('los temas Cian y Oro mantienen la accesibilidad en la vista principal y el
   expect(errors).toEqual([]);
   expect(await auditPage(page)).toEqual([]);
 
-  // Cambiar a Oro con el panel abierto y auditar el panel; después la vista principal.
   await page.locator('#btnSettings').click();
-  await page.locator('#btnTheme').click();
-  await expect(html).toHaveAttribute('data-theme', 'oro');
-  expect(await auditPage(page)).toEqual([]);
+  const themeSelect = page.getByLabel('Tema');
+  for (const theme of ['cian', 'oro', 'esmeralda']) {
+    await themeSelect.selectOption(theme);
+    await expect(html).toHaveAttribute('data-theme', theme);
+    // Panel abierto con el selector de tema y el de fecha.
+    expect(await auditPage(page)).toEqual([]);
 
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#settingsPanel')).toBeHidden();
-  expect(await auditPage(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#settingsPanel')).toBeHidden();
+    // Vista principal con los materiales y el canvas del tema activo.
+    expect(await auditPage(page)).toEqual([]);
+
+    await page.locator('#btnSettings').click();
+  }
 });

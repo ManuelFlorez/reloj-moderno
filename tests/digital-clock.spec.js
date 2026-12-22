@@ -71,3 +71,39 @@ test('muestra la fecha local, alterna 12/24 h y conserva el datetime ISO', async
 
   expect(errors).toEqual([]);
 });
+
+test('el formato de fecha es configurable y el datetime sigue en ISO', async ({ page }) => {
+  const fixed = new Date(2026, 0, 5, 7, 5, 9);
+  await page.clock.install({ time: fixed });
+  await page.clock.pauseAt(fixed);
+  const errors = await openClock(page);
+  await page.clock.runFor(100);
+
+  const date = page.locator('#digitalDate');
+  const digital = page.locator('#digitalClock');
+  await expect(date).toHaveText('05/01/2026');
+
+  await page.locator('#btnSettings').click();
+  const dateFormat = page.getByLabel('Formato de fecha');
+  await expect(dateFormat).toHaveValue('dmy');
+  await expect(dateFormat.locator('option')).toHaveText(['DD/MM/AAAA', 'AAAA-MM-DD', 'DD-MM-AAAA']);
+
+  await dateFormat.selectOption('iso');
+  await expect(date).toHaveText('2026-01-05');
+  await expect(digital).toHaveAttribute('datetime', '2026-01-05T07:05:09');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('reloj-preferencias-v1')).dateFormat)).toBe('iso');
+
+  await dateFormat.selectOption('dmy-dash');
+  await expect(date).toHaveText('05-01-2026');
+  await expect(digital).toHaveAttribute('datetime', '2026-01-05T07:05:09');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('reloj-preferencias-v1')).dateFormat)).toBe('dmy-dash');
+
+  // La preferencia sobrevive a la recarga y el reloj simulado mantiene la fecha.
+  await page.reload();
+  await page.clock.runFor(100);
+  await expect(page.locator('#digitalDate')).toHaveText('05-01-2026');
+  await page.locator('#btnSettings').click();
+  await expect(page.getByLabel('Formato de fecha')).toHaveValue('dmy-dash');
+
+  expect(errors).toEqual([]);
+});
