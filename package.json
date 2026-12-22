@@ -9,7 +9,7 @@
     "validate": "html-validate index.html",
     "test": "npm run test:unit && playwright test",
     "check:assets": "node scripts/check-assets.mjs",
-    "test:unit": "node --test tests/unit/clock-core.test.js tests/unit/preferences.test.js tests/unit/check-assets.test.js tests/unit/pwa.test.js",
+    "test:unit": "node --test tests/unit/clock-core.test.js tests/unit/preferences.test.js tests/unit/check-assets.test.js tests/unit/pwa.test.js tests/unit/theme.test.js",
     "test:e2e": "playwright test",
     "og-image": "node scripts/generate-og-image.mjs",
     "perf": "node scripts/measure-performance.mjs",

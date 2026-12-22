@@ -103,13 +103,30 @@ Las herramientas de desarrollo (ESLint, html-validate y Playwright) solo se nece
 - `styles.css`: estilos y fuente Inter incrustada.
 - `js/clock-core.js`: datos y funciones puras expuestas en `window.ClockCore`.
 - `js/preferences.js`: lectura, validación y escritura centralizadas de las preferencias (`window.ClockPreferences`, clave `reloj-preferencias-v1`), compartidas por `bootstrap.js` y `app.js`.
-- `js/pwa.js`: avisos de actualización del service worker, botón de instalación y adaptación al modo standalone (`window.ClockPWA`).
 - `js/bootstrap.js`: aplicación temprana del tema y las preferencias visuales antes del primer pintado para evitar parpadeos.
-- `js/app.js`: DOM, canvas, estado y eventos de la interfaz, incluido el registro del service worker solo en HTTP(S).
+- `js/pwa.js`: avisos de actualización del service worker, botón de instalación y adaptación al modo standalone (`window.ClockPWA`).
+- `js/theme.js`: aplicación de `data-theme` y `theme-color` y lectura de los tokens CSS que usan los canvas (`window.ClockTheme`).
+- `js/dial.js`: construcción procedural del SVG (campo estelar, tornillos, marcas, índices y engranajes; `window.ClockDial`).
+- `js/canvas-scene.js`: partículas de éter, lluvia de asteroides y constelaciones zodiacales (`window.ClockScene`).
+- `js/assembly.js`: secuencia de auto-ensamblaje 3D (`window.ClockAssembly`).
+- `js/tilt.js`: inclinación 3D con ratón y táctil (`window.ClockTilt`).
+- `js/settings.js`: panel de ajustes accesible (foco atrapado, Escape, clic fuera) y atajos de teclado (`window.ClockSettings`).
+- `js/app.js`: punto de composición y arranque: crea el estado compartido, conecta los módulos y mantiene el bucle del reloj, los controles, el restablecimiento y la sincronización de preferencias.
 - `manifest.webmanifest`: metadatos de la PWA e iconos instalables.
 - `scripts/check-assets.mjs`: comprobación de coherencia de assets (referencias, precaché y publicación).
 - `sw.js`: service worker clásico con precaché versionado, estrategia cache-first, respaldo de navegación a `index.html` y limpieza de cachés antiguas.
 - `icons/`: iconos locales (`favicon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` y `apple-touch-icon.png`).
+
+### Arquitectura y orden de scripts
+
+Todo son scripts clásicos (sin build, módulos ES ni dependencias en ejecución), por lo que la página sigue funcionando desde `file://`. Cada script expone un único namespace en `window` y los módulos con estado se crean con `create(...)` recibiendo sus dependencias; el estado compartido (toggles, formato horario y tema) vive en un objeto de `app.js` que se pasa por referencia. `npm run check:assets` valida que todos los scripts estén referenciados, precacheados y publicados.
+
+Orden de carga en `index.html` (cada script solo usa los anteriores):
+
+1. `<head>`: `clock-core.js` → `preferences.js` → `bootstrap.js` (tema antes del primer pintado).
+2. Final de `<body>`: `pwa.js` → `theme.js` → `dial.js` → `canvas-scene.js` → `assembly.js` → `tilt.js` → `settings.js` → `app.js`.
+
+Al añadir un módulo nuevo hay que cargarlo antes de `app.js`, añadirlo a `APP_SHELL` en `sw.js` y documentarlo aquí.
 
 Requisitos: Node.js 20 o superior y npm.
 

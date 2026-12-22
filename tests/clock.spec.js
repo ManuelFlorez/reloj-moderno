@@ -626,8 +626,9 @@ test('las preferencias de los controles se guardan en localStorage', async ({ pa
 
 test('restablecer preferencias pide confirmación, se cancela y vuelve a los valores por defecto', async ({ page }) => {
   await page.addInitScript(() => {
-    if (sessionStorage.getItem('seeded')) return;
-    sessionStorage.setItem('seeded', '1');
+    // window.name sobrevive a la recarga de la misma pestaña; sessionStorage en file:// no es fiable.
+    if (window.name === 'preferencias-sembradas') return;
+    window.name = 'preferencias-sembradas';
     localStorage.setItem('reloj-preferencias-v1', JSON.stringify({
       is3DActive: false,
       etherActive: false,
@@ -751,6 +752,37 @@ test('bootstrap.js y app.js comparten el módulo de preferencias y la misma norm
     expect(source).not.toContain("'reloj-preferencias-v1'");
     expect(source).not.toContain('JSON.parse');
   }
+
+  expect(errors).toEqual([]);
+});
+
+test('los scripts se cargan en el orden documentado y exponen un namespace acotado', async ({ page }) => {
+  const errors = await openClock(page);
+
+  const scripts = await page.evaluate(() => Array.from(document.scripts, (script) => script.getAttribute('src')));
+  expect(scripts).toEqual([
+    'js/clock-core.js',
+    'js/preferences.js',
+    'js/bootstrap.js',
+    'js/pwa.js',
+    'js/theme.js',
+    'js/dial.js',
+    'js/canvas-scene.js',
+    'js/assembly.js',
+    'js/tilt.js',
+    'js/settings.js',
+    'js/app.js',
+  ]);
+
+  const namespaces = await page.evaluate(() => Object.keys(window).filter((key) => /^Clock[A-Z]/.test(key)).sort());
+  expect(namespaces).toEqual([
+    'ClockAssembly', 'ClockCore', 'ClockDial', 'ClockPWA', 'ClockPreferences',
+    'ClockScene', 'ClockSettings', 'ClockTheme', 'ClockTilt',
+  ]);
+
+  // app.js es solo composición: se vigila que no vuelva a crecer sin control.
+  const appLines = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8').split('\n').length;
+  expect(appLines).toBeLessThan(600);
 
   expect(errors).toEqual([]);
 });
