@@ -66,9 +66,17 @@ jobs:
       - name: Preparar el sitio estático
         run: |
           # Al añadir un asset nuevo: referenciarlo, añadirlo a APP_SHELL en sw.js
-          # (y subir CACHE_VERSION) y añadirlo a esta lista. `npm run check:assets` lo verifica.
+          # y añadirlo a esta lista. `npm run check:assets` lo verifica.
           mkdir -p _site
           cp -r index.html styles.css js icons manifest.webmanifest sw.js og-image.png _site/
+
+      - name: Sellar la versión de caché del service worker
+        run: |
+          # Cada despliegue cambia sw.js (CACHE_VERSION = SHA del commit): el navegador detecta
+          # la versión nueva y la PWA avisa al usuario, sin depender de subir la versión a mano.
+          VERSION="sha-${GITHUB_SHA::7}"
+          sed -i -E "s/^const CACHE_VERSION = '[^']*';/const CACHE_VERSION = '${VERSION}';/" _site/sw.js
+          grep -q "^const CACHE_VERSION = '${VERSION}';" _site/sw.js
 
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5

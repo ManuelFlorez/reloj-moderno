@@ -17,7 +17,7 @@ const MIME_TYPES = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 
-function startStaticServer() {
+function startStaticServer({ transform } = {}) {
   const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://127.0.0.1');
@@ -29,7 +29,8 @@ function startStaticServer() {
         response.end('Forbidden');
         return;
       }
-      const data = await readFile(target);
+      const file = await readFile(target);
+      const data = transform ? transform(pathname, file) : file;
       response.writeHead(200, {
         'Content-Type': MIME_TYPES[extname(target).toLowerCase()] || 'application/octet-stream',
       });
@@ -175,6 +176,11 @@ test('manifiesto, iconos y service worker permiten recargar sin conexión', asyn
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.fonts.check('16px Inter'))).toBe(true);
     expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+
+    // Navegar sin conexión a una ruta que no está en caché vuelve a index.html.
+    await page.goto(new URL('no-existe', baseUrl).href);
+    await expect(page.locator('#watchRoot')).toBeAttached();
+    await expect(page.locator('#digitalClock')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
     await context.setOffline(false);
 
     expect(errors).toEqual([]);
@@ -208,4 +214,206 @@ test('todos los assets referenciados, precacheados y publicados responden 200 po
   } finally {
     await new Promise((resolveServer) => server.close(resolveServer));
   }
+});
+
+test('una versión nueva del service worker se avisa, se activa a petición y limpia cachés antiguas', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`);
+  });
+
+  // El servidor simula dos despliegues distintos: cambia CACHE_VERSION y deja una marca en index.html.
+  const state = { version: 'test-a' };
+  const { server, baseUrl } = await startStaticServer({
+    transform: (pathname, data) => {
+      if (pathname === 'sw.js') {
+        return data.toString().replace(/^const CACHE_VERSION = '[^']*';/m, `const CACHE_VERSION = '${state.version}';`);
+      }
+      if (pathname === 'index.html') return data.toString().replace('</body>', `<!-- build:${state.version} --></body>`);
+      return data;
+    },
+  });
+  try {
+    await page.goto(baseUrl);
+    await expect(page.locator('#watchRoot')).toBeAttached();
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    await expect(page.locator('#updateBanner')).toBeHidden();
+
+    // Cachés antiguas de la app (se borrarán) y de otra aplicación (se conservan).
+    await page.evaluate(async () => {
+      await caches.open('reloj-moderno-vieja');
+      await caches.open('otra-app-cache');
+    });
+    expect(await page.evaluate(() => caches.keys().then((keys) => keys.sort()))).toEqual([
+      'otra-app-cache', 'reloj-moderno-test-a', 'reloj-moderno-vieja',
+    ]);
+
+    // Se publica una versión nueva: se detecta, se instala en su propia caché y queda en espera.
+    state.version = 'test-b';
+    await page.evaluate(() => {
+      window.__sinRecarga = true;
+      return navigator.serviceWorker.getRegistration().then((registration) => registration.update());
+    });
+    await expect(page.locator('#updateBanner')).toBeVisible();
+    await expect(page.locator('#updateBanner')).toContainText('Nueva versión disponible');
+    await expect(page.locator('#pwaStatus')).toHaveText('Nueva versión disponible.');
+    expect(await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => Boolean(r.waiting)))).toBe(true);
+    expect(await page.evaluate(() => window.__sinRecarga)).toBe(true);
+
+    // Mientras no se acepte, la página sigue sirviéndose solo desde la caché antigua.
+    const beforeUpdate = await page.evaluate(async () => ({
+      served: await (await fetch('index.html')).text(),
+      oldCache: await caches.open('reloj-moderno-test-a').then((c) => c.match('index.html')).then((r) => r.text()),
+      newCache: await caches.open('reloj-moderno-test-b').then((c) => c.match('index.html')).then((r) => r.text()),
+    }));
+    expect(beforeUpdate.served).toContain('build:test-a');
+    expect(beforeUpdate.served).not.toContain('build:test-b');
+    expect(beforeUpdate.oldCache).toContain('build:test-a');
+    expect(beforeUpdate.newCache).toContain('build:test-b');
+
+    // "Más tarde" oculta el aviso, pero la acción sigue disponible en ajustes.
+    await page.locator('#btnDismissUpdate').click();
+    await expect(page.locator('#updateBanner')).toBeHidden();
+    await page.locator('#btnSettings').click();
+    await expect(page.locator('#btnUpdateSettings')).toBeVisible();
+    const reloaded = page.waitForEvent('load');
+    await page.locator('#btnUpdateSettings').click();
+    await reloaded;
+
+    // Tras actualizar: una sola caché de la app (la nueva), la ajena intacta y nada mezclado.
+    await expect(page.locator('#watchRoot')).toBeAttached();
+    await expect.poll(() => page.evaluate(() => caches.keys().then((keys) => keys.sort()))).toEqual([
+      'otra-app-cache', 'reloj-moderno-test-b',
+    ]);
+    expect(await page.content()).toContain('build:test-b');
+    expect(await page.evaluate(() => fetch('index.html').then((r) => r.text()))).toContain('build:test-b');
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    await expect(page.locator('#updateBanner')).toBeHidden();
+    await expect(page.locator('#btnUpdateSettings')).toBeHidden();
+    expect(errors).toEqual([]);
+  } finally {
+    await new Promise((resolveServer) => server.close(resolveServer));
+  }
+});
+
+test('la primera instalación del service worker no recarga ni muestra aviso de actualización', async ({ page }) => {
+  const { server, baseUrl } = await startStaticServer();
+  try {
+    await page.goto(baseUrl);
+    await page.evaluate(() => { window.__sinRecarga = true; });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    await expect(page.locator('#updateBanner')).toBeHidden();
+    expect(await page.evaluate(() => window.__sinRecarga)).toBe(true);
+  } finally {
+    await new Promise((resolveServer) => server.close(resolveServer));
+  }
+});
+
+const fakeInstallPrompt = () => {
+  const event = new Event('beforeinstallprompt', { cancelable: true });
+  window.__prompts = 0;
+  event.prompt = () => {
+    window.__prompts += 1;
+    return Promise.resolve();
+  };
+  event.userChoice = Promise.resolve({ outcome: 'accepted', platform: 'web' });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+
+test('el botón de instalación aparece con beforeinstallprompt y lanza el aviso del navegador', async ({ page }) => {
+  const errors = await openClock(page);
+  await page.locator('#btnSettings').click();
+  await expect(page.locator('#btnInstall')).toBeHidden();
+  await page.locator('#btnCloseSettings').click();
+
+  expect(await page.evaluate(fakeInstallPrompt)).toBe(true);
+  await page.locator('#btnSettings').click();
+  await expect(page.locator('#btnInstall')).toBeVisible();
+  await expect(page.locator('#installNote')).toBeHidden();
+  await page.locator('#btnInstall').click();
+  await expect.poll(() => page.evaluate(() => window.__prompts)).toBe(1);
+  await expect(page.locator('#btnInstall')).toBeHidden();
+
+  // Tras instalarse no vuelve a ofrecerse.
+  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+  await expect(page.locator('#pwaStatus')).toHaveText('Aplicación instalada.');
+  await expect(page.locator('#btnInstall')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test.describe('iOS', () => {
+  test.use({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+  });
+
+  test('muestra instrucciones para añadir a la pantalla de inicio', async ({ page }) => {
+    const errors = await openClock(page);
+    await page.locator('#btnSettings').click();
+    await expect(page.locator('#btnInstall')).toBeVisible();
+    await expect(page.locator('#btnInstall')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#installNote')).toBeHidden();
+    await page.locator('#btnInstall').click();
+    await expect(page.locator('#installNote')).toBeVisible();
+    await expect(page.locator('#installNote')).toContainText('Añadir a pantalla de inicio');
+    await expect(page.locator('#btnInstall')).toHaveAttribute('aria-expanded', 'true');
+    await page.locator('#btnInstall').click();
+    await expect(page.locator('#installNote')).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  test('no ofrece instalar cuando ya se abrió desde la pantalla de inicio', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
+    });
+    const errors = await openClock(page);
+    await page.locator('#btnSettings').click();
+    await expect(page.locator('#btnInstall')).toBeHidden();
+    await expect(page.locator('#btnFullscreen')).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+});
+
+test('en modo standalone se ocultan los controles de pantalla completa y la instalación', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = window.matchMedia.bind(window);
+    window.matchMedia = (query) => {
+      const result = original(query);
+      if (query !== '(display-mode: standalone)') return result;
+      return Object.create(result, { matches: { value: true } });
+    };
+  });
+  const errors = await openClock(page);
+  await page.evaluate(() => {
+    window.__fullscreenRequests = 0;
+    document.documentElement.requestFullscreen = () => {
+      window.__fullscreenRequests += 1;
+      return Promise.resolve();
+    };
+  });
+
+  await expect(page.locator('html')).toHaveAttribute('data-display-mode', 'standalone');
+  await page.locator('#btnSettings').click();
+  await expect(page.locator('#btnFullscreen')).toBeHidden();
+  await expect(page.locator('#shortcutsNote')).toHaveText('Atajos: R reconstruir · L lume · Espacio inclinación 3D');
+  await page.evaluate(fakeInstallPrompt);
+  await expect(page.locator('#btnInstall')).toBeHidden();
+  await page.locator('#btnCloseSettings').click();
+
+  await page.keyboard.press('f');
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(() => window.__fullscreenRequests)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('en el navegador normal se mantiene el botón de pantalla completa y sus atajos', async ({ page }) => {
+  const errors = await openClock(page);
+  await expect(page.locator('html')).toHaveAttribute('data-display-mode', 'browser');
+  await page.locator('#btnSettings').click();
+  await expect(page.locator('#btnFullscreen')).toBeVisible();
+  await expect(page.locator('#shortcutsNote')).toHaveText(/F pantalla completa/);
+  expect(errors).toEqual([]);
 });
