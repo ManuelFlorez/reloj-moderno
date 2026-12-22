@@ -11,7 +11,7 @@ Una experiencia visual interactiva de reloj con una estética futurista, mecáni
 - Inclinación interactiva con mouse y pantalla táctil, limitada al escenario del reloj.
 - Animación de ensamblaje del reloj, reproducible desde los controles o con el atajo `R`.
 - Atajos globales de teclado para reconstruir, Lume, pantalla completa e inclinación 3D.
-- Cuatro paletas de tema (Cian por defecto, Oro, Esmeralda y Cinco elementos), aplicables en caliente sin recargar también en los canvas; los materiales metálicos del SVG acompañan al tema. **Cinco elementos** hace fluir los colores de Wu Xing (madera, fuego, tierra, metal y agua) con un anillo giratorio que además se agranda y se achica alrededor de la caja y el color de las partículas, y queda en una paleta estática con movimiento reducido.
+- Cuatro paletas de tema (Cian por defecto, Oro, Esmeralda y Cinco elementos), aplicables en caliente sin recargar también en los canvas; los materiales metálicos del SVG acompañan al tema. **Cinco elementos** hace fluir los colores de Wu Xing (madera, fuego, tierra, metal y agua) con un anillo giratorio y un remolino neón de arcos de colores que se agrandan y se achican alrededor de la caja (tocan el borde en el mínimo y se separan de la esfera en el máximo) y el color de las partículas, y queda en una paleta estática con movimiento reducido.
 - Modo Lume, partículas de éter y lluvia de asteroides con constelaciones zodiacales.
 - Panel de ajustes plegable y accesible para los controles secundarios.
 - Metadatos Open Graph y Twitter Card con imagen de vista previa social.

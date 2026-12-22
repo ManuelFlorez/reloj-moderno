@@ -28,6 +28,8 @@ test.describe('movimiento normal', () => {
     // El anillo «respira»: se agranda y se achica con una animación de transform.
     const breathe = await ring.evaluate((el) => getComputedStyle(el).animationName);
     expect(breathe).toBe('elementsBreathe');
+    // Hay dos capas de remolino dentro del anillo.
+    await expect(ring.locator('.elements-swirl')).toHaveCount(2);
     const scales = new Set();
     await expect.poll(async () => {
       scales.add(await ring.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a.toFixed(2)));

@@ -472,8 +472,10 @@ body.lume-active .space-bg {
 
 /* Respiración: el anillo y su resplandor se agrandan y se achican (solo transform). */
 @keyframes elementsBreathe {
-    0%, 100% { transform: translateZ(-30px) scale(0.93); }
-    50%      { transform: translateZ(-30px) scale(1.07); }
+    /* En el mínimo el remolino toca el borde de la caja; en el máximo se separa
+       y deja un hueco visible entre el anillo y la esfera. */
+    0%, 100% { transform: translateZ(-30px) scale(1); }
+    50%      { transform: translateZ(-30px) scale(1.2); }
 }
 
 .elements-flow::before,
@@ -504,11 +506,50 @@ body.lume-active .space-bg {
     animation: elementsSpin 64s linear infinite reverse;
 }
 
+/* Remolino de energía neón: arcos de cada elemento que giran en sentidos opuestos
+   (uno nítido y otro difuso). Solo animan transform. */
+.elements-swirl {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 92%;
+    aspect-ratio: 1;
+    margin: -46% 0 0 -46%;
+    border-radius: 50%;
+    will-change: transform;
+}
+
+.elements-swirl-arcs {
+    background: conic-gradient(from 20deg,
+        transparent 0 6%, #4ade80 13%, transparent 21%,
+        transparent 26%, #fb553c 34%, transparent 42%,
+        transparent 47%, #e2a434 55%, transparent 63%,
+        transparent 68%, #e2e8f0 75%, transparent 82%,
+        transparent 86%, #38a0f8 93%, transparent 100%);
+    -webkit-mask: radial-gradient(farthest-side, transparent 93%, #000 94.2%, #000 96.6%, transparent 98%);
+    mask: radial-gradient(farthest-side, transparent 93%, #000 94.2%, #000 96.6%, transparent 98%);
+    animation: elementsSpin 11s linear infinite reverse;
+}
+
+.elements-swirl-glow {
+    background: conic-gradient(from 200deg,
+        transparent 0 8%, #38a0f8 16%, transparent 26%,
+        transparent 33%, #4ade80 41%, transparent 51%,
+        transparent 58%, #fb553c 66%, transparent 76%,
+        transparent 83%, #e2a434 91%, transparent 100%);
+    -webkit-mask: radial-gradient(farthest-side, transparent 86%, #000 93%, transparent 100%);
+    mask: radial-gradient(farthest-side, transparent 86%, #000 93%, transparent 100%);
+    filter: blur(7px);
+    opacity: 0.85;
+    animation: elementsSpin 17s linear infinite;
+}
+
 @keyframes elementsSpin {
     to { transform: rotate(360deg); }
 }
 
 :root.reduced-motion .elements-flow,
+.reduced-motion .elements-swirl,
 .reduced-motion .elements-flow::before,
 .reduced-motion .elements-flow::after {
     animation: none;
