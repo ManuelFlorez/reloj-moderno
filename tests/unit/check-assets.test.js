@@ -18,7 +18,8 @@ const INDEX_HTML = `<!doctype html><html><head>
 <link rel="stylesheet" href="styles.css">
 </head><body><a href="https://example.com">externo</a></body></html>`;
 
-const SW = `const APP_SHELL = [
+const SW = `const CACHE_VERSION = 'v1';
+const APP_SHELL = [
     './index.html',
     './styles.css',
     './js/app.js',
@@ -136,6 +137,11 @@ test('el workflow debe publicar los archivos usados y no copiar rutas inexistent
   assert.equal(errors.some((e) => e.includes('"og-image.png"') && e.includes('no se publica')), true, errors.join('\n'));
   assert.equal(errors.some((e) => e.includes('"sw.js"') && e.includes('no se publica')), true, errors.join('\n'));
   assert.equal(errors.some((e) => e.includes('"og-imagen.png"') && e.includes('no existe')), true, errors.join('\n'));
+});
+
+test('falla si sw.js no tiene la línea CACHE_VERSION que sella el despliegue', () => {
+  const { errors } = analyze({ 'sw.js': SW.replace("const CACHE_VERSION = 'v1';\n", '') });
+  assert.equal(errors.some((e) => e.includes('CACHE_VERSION')), true, errors.join('\n'));
 });
 
 test('falla si no se encuentra APP_SHELL o el cp del workflow', () => {

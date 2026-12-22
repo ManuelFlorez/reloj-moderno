@@ -186,7 +186,11 @@ export function analyzeAssets(rootDir = DEFAULT_ROOT) {
 
   let precache = [];
   if (fileExists(SERVICE_WORKER_FILE)) {
-    const entries = extractAppShell(read(root, SERVICE_WORKER_FILE));
+    const swSource = read(root, SERVICE_WORKER_FILE);
+    if (!/^const CACHE_VERSION = '[^']*';/m.test(swSource)) {
+      errors.push(`${SERVICE_WORKER_FILE}: falta la línea "const CACHE_VERSION = '...';" que el despliegue sustituye por el SHA del commit.`);
+    }
+    const entries = extractAppShell(swSource);
     if (entries === null) {
       errors.push(`${SERVICE_WORKER_FILE}: no se encontró la lista APP_SHELL.`);
     } else {

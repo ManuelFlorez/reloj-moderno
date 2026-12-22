@@ -426,6 +426,38 @@ body.lume-active .lume-violet {
     display: none;
 }
 
+.ctrl-btn[hidden],
+.pwa-banner[hidden] {
+    display: none;
+}
+
+/* Aviso de nueva versión de la PWA */
+.pwa-banner {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 32;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    max-width: 94vw;
+    padding: 8px 14px;
+    border-radius: 9999px;
+    color: var(--text-primary);
+    background: rgba(var(--panel-rgb), 0.97);
+    border: 1px solid rgba(var(--border-rgb), 0.22);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.pwa-banner-text {
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+}
+
 /* Mejora progresiva: blur solo si hay soporte y en pantallas anchas.
    En móvil o sin soporte se mantiene el fondo opaco para ahorrar GPU. */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

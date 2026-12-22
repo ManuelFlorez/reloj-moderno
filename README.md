@@ -38,7 +38,20 @@ Abre `index.html` directamente en un navegador. No se requiere instalación ni s
 
 ### PWA y uso sin conexión
 
-En la [demo publicada en GitHub Pages](https://manuelflorez.github.io/reloj-moderno/) (HTTPS) o al servir la carpeta por `http://localhost`, el navegador ofrece instalar la aplicación como PWA independiente. Tras la primera carga, `sw.js` guarda en caché `index.html`, `styles.css`, los scripts de `js/`, el manifiesto y los iconos con rutas relativas, y responde desde esa caché; si se recarga sin conexión, la navegación vuelve a `index.html` y el reloj sigue funcionando. Al activarse una versión nueva del service worker se eliminan las cachés antiguas con el prefijo `reloj-moderno-`; al publicar cambios en los archivos precacheados hay que incrementar `CACHE_VERSION` en `sw.js`.
+En la [demo publicada en GitHub Pages](https://manuelflorez.github.io/reloj-moderno/) (HTTPS) o al servir la carpeta por `http://localhost`, el navegador ofrece instalar la aplicación como PWA independiente. Tras la primera carga, `sw.js` guarda en caché `index.html`, `styles.css`, los scripts de `js/`, el manifiesto y los iconos con rutas relativas, y responde desde esa caché; si se recarga sin conexión, la navegación vuelve a `index.html` y el reloj sigue funcionando. Al activarse una versión nueva del service worker se eliminan las cachés antiguas con el prefijo `reloj-moderno-`.
+
+#### Ciclo de actualización
+
+- **Versión automática:** el despliegue sustituye `CACHE_VERSION` de `sw.js` por `sha-<commit>` (paso «Sellar la versión de caché» del workflow), así que cada publicación cambia `sw.js` y el navegador la detecta sin depender de acordarse de subir la versión a mano. En el repositorio `CACHE_VERSION` queda como valor de desarrollo (`v3`); `npm run check:assets` comprueba que la línea exista para que el sellado funcione.
+- **Aviso y activación controlada:** la versión nueva se instala en su propia caché y queda en espera. `js/pwa.js` muestra «Nueva versión disponible» con **Actualizar** y **Más tarde**; la acción también queda en Ajustes («Actualizar aplicación»). Al aceptar se envía `SKIP_WAITING`, el worker nuevo se activa y la página se recarga una sola vez. La primera instalación no muestra aviso ni recarga. Al volver a la pestaña se busca una versión nueva (como máximo cada 15 minutos).
+- **Sin mezclar versiones:** cada service worker responde solo desde su propia caché y el precaché se descarga saltándose la caché HTTP; las cachés antiguas con prefijo `reloj-moderno-` se borran al activarse (las de otras apps se respetan).
+- **Offline:** cache-first; una navegación sin conexión a una ruta no cacheada del mismo alcance vuelve a `index.html`.
+- **Desarrollo local:** con `python -m http.server` la versión sigue siendo `v3`, por lo que para ver cambios en `sw.js` o en los assets usa «Update on reload» en las DevTools o sube `CACHE_VERSION` mientras pruebas.
+
+#### Instalación y modo standalone
+
+- Cuando el navegador lo permite (`beforeinstallprompt`), Ajustes muestra **Instalar aplicación**. En iOS/Safari, donde no existe ese evento, el mismo botón despliega las instrucciones «Compartir → Añadir a pantalla de inicio».
+- Con la app instalada (`display-mode: standalone`, o `navigator.standalone` en iOS) se oculta la instalación y el botón de pantalla completa, y el atajo `F` y su texto de ayuda dejan de aplicarse.
 
 Para probar la PWA en local sin dependencias:
 
@@ -90,6 +103,7 @@ Las herramientas de desarrollo (ESLint, html-validate y Playwright) solo se nece
 - `styles.css`: estilos y fuente Inter incrustada.
 - `js/clock-core.js`: datos y funciones puras expuestas en `window.ClockCore`.
 - `js/preferences.js`: lectura, validación y escritura centralizadas de las preferencias (`window.ClockPreferences`, clave `reloj-preferencias-v1`), compartidas por `bootstrap.js` y `app.js`.
+- `js/pwa.js`: avisos de actualización del service worker, botón de instalación y adaptación al modo standalone (`window.ClockPWA`).
 - `js/bootstrap.js`: aplicación temprana del tema y las preferencias visuales antes del primer pintado para evitar parpadeos.
 - `js/app.js`: DOM, canvas, estado y eventos de la interfaz, incluido el registro del service worker solo en HTTP(S).
 - `manifest.webmanifest`: metadatos de la PWA e iconos instalables.
@@ -110,7 +124,7 @@ npm run check
 | `npm run lint` | ESLint sobre la configuración, los tests y los scripts de `js/`. |
 | `npm run validate` | Valida `index.html` con `html-validate` (preset recomendado). |
 | `npm run check:assets` | Verifica que los assets de `index.html`, `styles.css`, `manifest.webmanifest`, `APP_SHELL` de `sw.js` y el `cp ... _site/` del workflow existan y sean coherentes. Forma parte de `npm run check` y se ejecuta también en CI. |
-| `npm run test:unit` | Ejecuta los tests unitarios de `js/clock-core.js` y `js/preferences.js` con `node:test`. |
+| `npm run test:unit` | Ejecuta los tests unitarios de `js/clock-core.js`, `js/preferences.js`, `js/pwa.js` y `scripts/check-assets.mjs` con `node:test`. |
 | `npm test` | Ejecuta los tests unitarios y después los E2E de Playwright. |
 | `npm run test:e2e` | Ejecuta solo los tests E2E de Playwright (incluye la prueba de PWA con servidor HTTP local y recarga sin conexión). |
 | `npm run og-image` | Regenera `og-image.png` (1200×630) capturando el reloj con Playwright. |
@@ -143,7 +157,7 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en
 4. Ejecuta `npm run check` (lint + validación HTML + coherencia de assets + tests).
 5. Si falla, publica el reporte de Playwright como artefacto.
 
-**Flujo al añadir un asset nuevo** (script, icono, imagen, fuente…): referenciarlo desde `index.html`, `styles.css` o el manifiesto; añadirlo a `APP_SHELL` en `sw.js` y subir `CACHE_VERSION`; y añadirlo al `cp ... _site/` del paso «Preparar el sitio estático» del workflow. `npm run check:assets` falla si algún asset referenciado no existe, no está precacheado o no se publica, y si un archivo de `js/` o `icons/` falta en el precaché.
+**Flujo al añadir un asset nuevo** (script, icono, imagen, fuente…): referenciarlo desde `index.html`, `styles.css` o el manifiesto; añadirlo a `APP_SHELL` en `sw.js` (la versión de caché la sella el despliegue); y añadirlo al `cp ... _site/` del paso «Preparar el sitio estático» del workflow. `npm run check:assets` falla si algún asset referenciado no existe, no está precacheado o no se publica, y si un archivo de `js/` o `icons/` falta en el precaché.
 
 En los `push` a `main` (y solo después de que pasen las comprobaciones) se publican `index.html`, `styles.css`, `js/`, `icons/`, `manifest.webmanifest`, `sw.js` y `og-image.png` en GitHub Pages con las acciones oficiales. La demo queda disponible en [https://manuelflorez.github.io/reloj-moderno/](https://manuelflorez.github.io/reloj-moderno/) y se puede instalar como PWA o usar sin conexión tras la primera visita.
 
