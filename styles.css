@@ -10,6 +10,20 @@
     box-sizing: border-box;
 }
 
+/* Inclinación 3D: registradas como <angle> sin herencia para que cambiarlas cada
+   frame solo invalide .watch-3d-root y no re-estile todo el subárbol SVG. */
+@property --tilt-x {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+}
+
+@property --tilt-y {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+}
+
 :root {
     color-scheme: dark;
     /* Tema Cian/Violeta (por defecto). Todos los colores de tema y canvas salen de estas variables. */
@@ -48,8 +62,6 @@
     --surface-rgb: 24, 30, 44;
     --surface-hover-rgb: 34, 44, 62;
     --border-rgb: 148, 163, 184;
-    --tilt-x: 0deg;
-    --tilt-y: 0deg;
     /* Fallback antes de que JS mida la barra de controles (se sobrescribe con --controls-h) */
     --controls-h: 96px;
 }

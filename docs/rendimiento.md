@@ -102,6 +102,44 @@ Se compararon capturas con el reloj en movimiento reducido y la hora congelada a
 - Las diferencias quedaron localizadas dentro del reloj (sin recortes en los bordes de las sombras ni cambios en el fondo o los controles).
 - El porcentaje de píxeles con alguna diferencia fue 5,84 % en escritorio, 9,49 % en móvil y 0,68 % en Lume; la diferencia media por canal en esos píxeles fue 2,53, 2,40 y 1,26 sobre 255, respectivamente. Corresponden a variaciones finas de rasterizado/antialias de las sombras, no a sombras ausentes o cortadas.
 
+## Optimización de la inclinación 3D sostenida (#42)
+
+Durante la inclinación sostenida (puntero en movimiento) el reloj rendía por debajo de lo esperable. Un perfil con trazas de Chromium (CDP) sobre 36 frames de la fase de inclinación mostró tres costes dominantes: recálculo de estilos (72 pasadas sobre ~13 550 elementos), rasterizado de capas y producción de recursos de canvas en cada frame.
+
+### Qué cambió
+
+- **`--tilt-x` y `--tilt-y` registradas con `@property`** (`<angle>`, `inherits: false`, valor inicial `0deg`). Antes eran propiedades personalizadas heredables: cambiarlas en cada `pointermove` invalidaba el estilo de todo el subárbol SVG. Ahora solo se invalida `.watch-3d-root`, que es quien las consume en su `transform`.
+- **Canvas de asteroides con marca de «sucio»** (`js/canvas-scene.js`). `updateAsteroids` hacía `clearRect` del canvas completo en cada frame aunque no hubiera partículas, lo que invalidaba el canvas y obligaba a recomponerlo. Ahora solo limpia cuando hay partículas o queda un último frame por borrar.
+
+No se modificó ninguna animación ni el aspecto del reloj.
+
+### Resultados (tres ejecuciones, fase de inclinación)
+
+Entorno de medición: Chromium headless en Linux con renderizado por software, 390×844 @2x, CPU limitada 4×. **No es el equipo de las mediciones anteriores** de este documento, por lo que los valores absolutos no son comparables con las tablas previas; solo lo son las variantes entre sí.
+
+| Variante | FPS (3 ejecuciones) | FPS mediana | p95 mediana (ms) | Tareas largas (3 ejecuciones) |
+| --- | --- | --- | --- | --- |
+| Antes (main) | 16.6 / 22.0 / 18.3 | 18.3 | 83.4 | 23 / 10 / 23 |
+| Después (@property + canvas sucio) | 32.4 / 33.3 / 34.1 | 33.3 | 50.0 | 1 / 0 / 0 |
+
+Cada optimización por separado (tres ejecuciones cada una, mismo entorno):
+
+| Variante | FPS (3 ejecuciones) | Tareas largas |
+| --- | --- | --- |
+| Solo canvas sucio (sin `@property`) | 19,5 / 20,7 / 19,3 | 17 / 5 / 15 |
+| Solo `@property` (sin canvas sucio) | 23,8 / 25,5 / 32,3 | 1 / 1 / 2 |
+
+El mayor beneficio viene de `@property`; el canvas sucio aporta una mejora adicional y reduce la variabilidad.
+
+### Alternativas descartadas
+
+- **Reducir la frecuencia de actualización de engranajes, volante y luna** (un frame de cada dos con `dt` acumulado) cuando el frame time sube. Tras las dos mejoras anteriores las tareas largas casi desaparecieron, así que no se justificaba una degradación visible del movimiento.
+- **`will-change` permanente en las capas** (`.watch-layer`). Aumenta el consumo de memoria de GPU en todo momento y la traza no mostró que la promoción de capas fuera el cuello de botella.
+
+### Verificación visual
+
+Capturas en escritorio (1280×720) y móvil (390×844), reloj en movimiento reducido con la hora congelada a las 12:34:57 y el reloj inclinado, antes y después: en móvil son idénticas píxel a píxel. En escritorio la zona que difiere es la misma que varía entre dos ejecuciones idénticas de la versión nueva (la versión anterior coincidió exactamente con una de ellas), es decir, variación de temporización y no un cambio de aspecto.
+
 ## Limitaciones
 
 - Las cifras son de Chromium headless con CPU limitada 4× en un equipo concreto; no sustituyen mediciones en GPU real, Safari/Firefox o dispositivos móviles físicos. Sirven para comparar variantes en el mismo entorno.

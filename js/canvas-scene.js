@@ -310,9 +310,16 @@
             }, SHOWER_DURATION_MS);
         }
 
+        // Indica si el canvas de asteroides tiene píxeles pintados. Limpiarlo sin
+        // necesidad invalida el canvas y fuerza recomposición en cada frame.
+        let asteroidCanvasDirty = true;
+
         function updateAsteroids(dt) {
+            const hasParticlesNow = asteroids.length > 0 || debris.length > 0;
+            if (!hasParticlesNow && !asteroidCanvasDirty) return;
             aCtx.clearRect(0, 0, canvasWidth, canvasHeight);
-            if (asteroids.length === 0 && debris.length === 0) return;
+            asteroidCanvasDirty = hasParticlesNow;
+            if (!hasParticlesNow) return;
 
             for (let i = asteroids.length - 1; i >= 0; i--) {
                 const a = asteroids[i];
