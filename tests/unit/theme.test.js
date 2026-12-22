@@ -26,6 +26,9 @@ test('applyThemeAttributes actualiza data-theme y theme-color', () => {
   theme.applyThemeAttributes('oro');
   assert.equal(documentElement.dataset.theme, 'oro');
   assert.equal(meta.content, core.THEMES.oro.themeColor);
+  theme.applyThemeAttributes('esmeralda');
+  assert.equal(documentElement.dataset.theme, 'esmeralda');
+  assert.equal(meta.content, core.THEMES.esmeralda.themeColor);
   theme.applyThemeAttributes('cian');
   assert.equal(documentElement.dataset.theme, 'cian');
   assert.equal(meta.content, core.THEMES.cian.themeColor);

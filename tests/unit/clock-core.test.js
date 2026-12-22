@@ -24,9 +24,15 @@ test('expone los datos del reloj y las opciones de formato y tema', () => {
   assert.deepEqual([...core.HOUR_FORMATS], ['24', '12']);
   assert.equal(core.DEFAULT_HOUR_FORMAT, '24');
   assert.equal(core.DEFAULT_THEME, 'cian');
-  assert.deepEqual(Object.keys(core.THEMES), ['cian', 'oro']);
+  assert.deepEqual(Object.keys(core.THEMES), ['cian', 'oro', 'esmeralda']);
+  assert.deepEqual([...core.THEME_IDS], ['cian', 'oro', 'esmeralda']);
   assert.equal(core.THEMES.cian.label, 'Cian');
   assert.equal(core.THEMES.oro.label, 'Oro');
+  assert.equal(core.THEMES.esmeralda.label, 'Esmeralda');
+  assert.equal(core.DEFAULT_DATE_FORMAT, 'dmy');
+  assert.deepEqual(Object.keys(core.DATE_FORMATS), ['dmy', 'iso', 'dmy-dash']);
+  assert.deepEqual([...core.DATE_FORMAT_IDS], ['dmy', 'iso', 'dmy-dash']);
+  assert.equal(core.DATE_FORMATS.iso.label, 'AAAA-MM-DD');
   assert.equal(core.ZODIAC_CONSTELLATIONS.length, 12);
   assert.equal(core.GEAR_SPECS.length, 5);
 });
@@ -108,7 +114,21 @@ test('las utilidades de fecha mantienen ISO en 24 h y una fecha local legible', 
   assert.equal(core.formatLocalDate(date), '05/01/2026');
 });
 
-test('normaliza el formato horario y el tema guardados', () => {
+test('formatDate aplica los tres formatos visibles sin tocar el ISO', () => {
+  const date = new Date(2026, 0, 5, 7, 8, 9);
+  assert.equal(core.formatDate(date), '05/01/2026');
+  assert.equal(core.formatDate(date, 'dmy'), '05/01/2026');
+  assert.equal(core.formatDate(date, 'iso'), '2026-01-05');
+  assert.equal(core.formatDate(date, 'dmy-dash'), '05-01-2026');
+  assert.equal(core.formatDate(date, 'desconocido'), '05/01/2026');
+  assert.equal(core.formatIsoDateTime(date), '2026-01-05T07:08:09');
+
+  const endOfYear = new Date(2026, 11, 31, 23, 59, 59);
+  assert.equal(core.formatDate(endOfYear, 'iso'), '2026-12-31');
+  assert.equal(core.formatDate(new Date(2026, 8, 9), 'dmy'), '09/09/2026');
+});
+
+test('normaliza el formato horario, la fecha y el tema guardados', () => {
   assert.equal(core.normalizeHourFormat('12'), '12');
   assert.equal(core.normalizeHourFormat('24'), '24');
   assert.equal(core.normalizeHourFormat('13'), '24');
@@ -117,12 +137,17 @@ test('normaliza el formato horario y el tema guardados', () => {
   assert.equal(core.nextHourFormat('12'), '24');
   assert.equal(core.nextHourFormat(undefined), '12');
 
+  assert.equal(core.normalizeDateFormat('iso'), 'iso');
+  assert.equal(core.normalizeDateFormat('dmy-dash'), 'dmy-dash');
+  assert.equal(core.normalizeDateFormat('dmy'), 'dmy');
+  assert.equal(core.normalizeDateFormat('otro'), 'dmy');
+  assert.equal(core.normalizeDateFormat(undefined), 'dmy');
+
   assert.equal(core.normalizeTheme('oro'), 'oro');
   assert.equal(core.normalizeTheme('cian'), 'cian');
+  assert.equal(core.normalizeTheme('esmeralda'), 'esmeralda');
   assert.equal(core.normalizeTheme('otro'), 'cian');
-  assert.equal(core.nextTheme('cian'), 'oro');
-  assert.equal(core.nextTheme('oro'), 'cian');
-  assert.equal(core.nextTheme(undefined), 'oro');
+  assert.equal(core.normalizeTheme(undefined), 'cian');
 });
 
 test('las constelaciones son válidas y rotan de forma circular', () => {
