@@ -152,7 +152,7 @@ La versión final **no toca tokens CSS**: el flujo visible es un anillo y un res
 | Cinco elementos, tokens CSS animados (descartado) | 12,7 / 11,4 / 25,6 | 12,7 | 133,3 |
 | Cinco elementos, anillo por `transform` + canvas (final) | 19,0 / 25,4 / 25,0 | 25,0 | 66,7 |
 
-El tema final cuesta alrededor de un 15 % de FPS frente a Cian en este entorno (sin tareas largas relevantes). Quitar el `filter: blur()` del resplandor no dio una mejora distinguible, así que se mantuvo por su aspecto. Como en el resto del documento, los valores absolutos dependen del entorno; sirven para comparar variantes entre sí.
+Con la animación de «respiración» del anillo (escala 0,93–1,07 en 9 s, también solo `transform`) la mediana de tres ejecuciones fue ≈ 22 FPS (p95 66,7 ms, sin tareas largas), es decir, alrededor de un 25 % menos que Cian en este entorno. Antes de añadirla el coste era de alrededor de un 15 % de FPS frente a Cian en este entorno (sin tareas largas relevantes). Quitar el `filter: blur()` del resplandor no dio una mejora distinguible, así que se mantuvo por su aspecto. Como en el resto del documento, los valores absolutos dependen del entorno; sirven para comparar variantes entre sí.
 
 ## Limitaciones
 

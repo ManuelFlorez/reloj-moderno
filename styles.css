@@ -466,6 +466,14 @@ body.lume-active .space-bg {
 
 :root[data-theme="elementos"] .elements-flow {
     display: block;
+    animation: elementsBreathe 9s ease-in-out infinite;
+    will-change: transform;
+}
+
+/* Respiración: el anillo y su resplandor se agrandan y se achican (solo transform). */
+@keyframes elementsBreathe {
+    0%, 100% { transform: translateZ(-30px) scale(0.93); }
+    50%      { transform: translateZ(-30px) scale(1.07); }
 }
 
 .elements-flow::before,
@@ -500,6 +508,7 @@ body.lume-active .space-bg {
     to { transform: rotate(360deg); }
 }
 
+:root.reduced-motion .elements-flow,
 .reduced-motion .elements-flow::before,
 .reduced-motion .elements-flow::after {
     animation: none;

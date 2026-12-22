@@ -25,6 +25,15 @@ test.describe('movimiento normal', () => {
     });
     expect(animation).toEqual({ name: 'elementsSpin', play: 'running' });
 
+    // El anillo «respira»: se agranda y se achica con una animación de transform.
+    const breathe = await ring.evaluate((el) => getComputedStyle(el).animationName);
+    expect(breathe).toBe('elementsBreathe');
+    const scales = new Set();
+    await expect.poll(async () => {
+      scales.add(await ring.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a.toFixed(2)));
+      return scales.size;
+    }, { timeout: 6000, intervals: [300] }).toBeGreaterThanOrEqual(3);
+
     // El elemento en curso se marca en <html>.
     await expect.poll(() => readFlow(page)).not.toBe('');
 
@@ -72,6 +81,7 @@ test.describe('movimiento reducido', () => {
 
     const animationName = await page.locator('.elements-flow').evaluate((el) => getComputedStyle(el, '::before').animationName);
     expect(animationName).toBe('none');
+    expect(await page.locator('.elements-flow').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
     await page.waitForTimeout(700);
     expect(await readFlow(page)).toBe('');
     const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent-primary').trim());
