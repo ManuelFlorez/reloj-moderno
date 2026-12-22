@@ -44,9 +44,46 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Smoke test en motores distintos de Chromium. Cada navegador es una ejecución
+  # pequeña y en paralelo; la suite completa (incluida PWA y axe-core) vive en `check`.
+  cross-browser:
+    name: Smoke ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Instalar navegador de Playwright
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Ejecutar smoke test
+        run: npm run test:e2e:${{ matrix.browser }}
+
+      - name: Subir reporte de Playwright si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
   deploy:
     name: Desplegar en GitHub Pages
-    needs: check
+    needs: [check, cross-browser]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

@@ -33,6 +33,20 @@ export async function openClock(page) {
 }
 
 /**
+ * Simula el cambio de visibilidad de la pestaña sin depender del gestor de ventanas.
+ */
+export async function setDocumentHidden(page, hidden) {
+  await page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => (value ? 'hidden' : 'visible'),
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+}
+
+/**
  * Comprueba si un canvas tiene algún píxel con alfa distinto de cero.
  * Se usa getImageData sobre el backing store real (HiDPI incluido).
  */
