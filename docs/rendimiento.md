@@ -154,6 +154,19 @@ La versión final **no toca tokens CSS**: el flujo visible es un anillo y un res
 
 Con la animación de «respiración» del anillo (escala 0,93–1,07 en 9 s, también solo `transform`) la mediana de tres ejecuciones fue ≈ 22 FPS (p95 66,7 ms, sin tareas largas), es decir, alrededor de un 25 % menos que Cian en este entorno. Antes de añadirla el coste era de alrededor de un 15 % de FPS frente a Cian en este entorno (sin tareas largas relevantes). Al añadir el remolino neón (dos capas con arcos que giran en sentidos opuestos) y ampliar la respiración (escala 1–1,2, de modo que el anillo toca la caja en el mínimo y se separa de la esfera en el máximo) la mediana de tres ejecuciones bajó a ≈ 18,5 FPS (p95 ≈ 83 ms, sin tareas largas), un ~38 % menos que Cian en este entorno de renderizado por software; con GPU real el coste de componer capas translúcidas suele ser mucho menor. La secuencia elemento a elemento (cada elemento solo y después la combinación) añade capas de un solo color que se funden con `opacity` y un único `@property --solo` animado dentro de `.elements-flow` (≈ 8 elementos); la mediana de tres ejecuciones quedó en ≈ 19 FPS, sin cambio apreciable frente al remolino sin secuencia, con p95 algo mayor (≈ 117–133 ms) y ruido de tareas largas en una de las ejecuciones. Quitar el `filter: blur()` del resplandor o del remolino no dio una mejora distinguible, así que se mantuvo por su aspecto. Como en el resto del documento, los valores absolutos dependen del entorno; sirven para comparar variantes entre sí.
 
+## Animaciones de energía de bajo costo (#56–#59)
+
+Se añadieron cuatro animaciones activables desde Ajustes (`js/energy.js`): destello al cambiar el minuto o la hora, latido del segundero, ondas desde el centro y cometa orbital. Todas animan solo `transform` y `opacity`; el destello y el latido usan la API de animaciones (una animación corta por evento) y las ondas son CSS puro. El cometa es una animación de 60 s alineada con el segundo actual. Con movimiento reducido o con la pestaña oculta no se ejecutan, y una prueba E2E comprueba que las animaciones solo usan esas dos propiedades.
+
+Medición de la inclinación sostenida (tres ejecuciones, tema Cian, mismo entorno y misma sesión; este entorno resultó más rápido que el de las secciones anteriores, así que solo es comparable el antes y el después):
+
+| Variante | FPS (3 ejecuciones) | Mediana | p95 mediana (ms) | Tareas largas |
+| --- | --- | --- | --- | --- |
+| Sin las animaciones (`main`) | 58,8 / 56,4 / 53,7 | 56,4 | 33,2 | 0 / 0 / 0 |
+| Con las cuatro activas | 52,5 / 56,5 / 52,5 | 52,5 | 33,3 | 0 / 0 / 0 |
+
+El coste medido es de un ~5 % de FPS en la mediana, dentro del ruido de este tipo de medición, sin tareas largas.
+
 ## Limitaciones
 
 - Las cifras son de Chromium headless con CPU limitada 4× en un equipo concreto; no sustituyen mediciones en GPU real, Safari/Firefox o dispositivos móviles físicos. Sirven para comparar variantes en el mismo entorno.

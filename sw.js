@@ -24,6 +24,7 @@ const APP_SHELL = [
     './js/canvas-scene.js',
     './js/assembly.js',
     './js/tilt.js',
+    './js/energy.js',
     './js/settings.js',
     './js/app.js',
     './manifest.webmanifest',

@@ -32,16 +32,20 @@ test('mantiene la clave de almacenamiento y las claves booleanas existentes', ()
   assert.equal(preferences.STORAGE_KEY, KEY);
   assert.deepEqual(
     [...preferences.BOOLEAN_KEYS],
-    ['is3DActive', 'etherActive', 'sweepMode', 'lumeActive', 'autoAsteroids'],
+    ['is3DActive', 'etherActive', 'sweepMode', 'lumeActive', 'autoAsteroids',
+      'minuteFlash', 'secondPulse', 'centerWaves', 'orbitComet'],
   );
+  assert.deepEqual([...preferences.EFFECT_KEYS], ['minuteFlash', 'secondPulse', 'centerWaves', 'orbitComet']);
 });
 
 test('los valores por defecto activan efectos salvo con movimiento reducido y el lume parte apagado', () => {
   assert.deepEqual({ ...preferences.getDefaultToggles(false) }, {
     is3DActive: true, etherActive: true, sweepMode: true, lumeActive: false, autoAsteroids: true,
+    minuteFlash: true, secondPulse: true, centerWaves: true, orbitComet: true,
   });
   assert.deepEqual({ ...preferences.getDefaultToggles(true) }, {
     is3DActive: false, etherActive: false, sweepMode: false, lumeActive: false, autoAsteroids: false,
+    minuteFlash: false, secondPulse: false, centerWaves: false, orbitComet: false,
   });
 });
 
@@ -79,9 +83,11 @@ test('resolveToggles aplica los valores guardados y completa el resto con los de
   const stored = preferences.parsePreferences('{"etherActive":false,"lumeActive":true}');
   assert.deepEqual({ ...preferences.resolveToggles(stored, false) }, {
     is3DActive: true, etherActive: false, sweepMode: true, lumeActive: true, autoAsteroids: true,
+    minuteFlash: true, secondPulse: true, centerWaves: true, orbitComet: true,
   });
   assert.deepEqual({ ...preferences.resolveToggles(stored, true) }, {
     is3DActive: false, etherActive: false, sweepMode: false, lumeActive: true, autoAsteroids: false,
+    minuteFlash: false, secondPulse: false, centerWaves: false, orbitComet: false,
   });
 });
 

@@ -220,3 +220,15 @@ test('getElementFlowColors muestra cada elemento solo durante 4 s y al final la 
   // La secuencia es periódica.
   assert.deepEqual([...core.getElementFlowColors(30000 + 1500).primary], rgb(0));
 });
+
+test('getClockTickEvents detecta cambios de segundo, minuto y hora y no dispara sin lectura previa', () => {
+  const at = (h, m, s, ms = 0) => new Date(2026, 0, 5, h, m, s, ms);
+  assert.deepEqual({ ...core.getClockTickEvents(null, at(10, 0, 0)) }, { second: false, minute: false, hour: false });
+  assert.deepEqual({ ...core.getClockTickEvents(at(10, 5, 7, 100), at(10, 5, 7, 900)) }, { second: false, minute: false, hour: false });
+  assert.deepEqual({ ...core.getClockTickEvents(at(10, 5, 7), at(10, 5, 8)) }, { second: true, minute: false, hour: false });
+  assert.deepEqual({ ...core.getClockTickEvents(at(10, 5, 59), at(10, 6, 0)) }, { second: true, minute: true, hour: false });
+  assert.deepEqual({ ...core.getClockTickEvents(at(10, 59, 59), at(11, 0, 0)) }, { second: true, minute: true, hour: true });
+  // Mismo minuto y hora pero otro día (pestaña oculta más de 24 h).
+  const nextDay = new Date(2026, 0, 6, 10, 5, 7);
+  assert.deepEqual({ ...core.getClockTickEvents(at(10, 5, 7), nextDay) }, { second: true, minute: true, hour: true });
+});

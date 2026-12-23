@@ -104,13 +104,14 @@ test('los scripts se cargan en el orden documentado y exponen un namespace acota
     'js/canvas-scene.js',
     'js/assembly.js',
     'js/tilt.js',
+    'js/energy.js',
     'js/settings.js',
     'js/app.js',
   ]);
 
   const namespaces = await page.evaluate(() => Object.keys(window).filter((key) => /^Clock[A-Z]/.test(key)).sort());
   expect(namespaces).toEqual([
-    'ClockAssembly', 'ClockCore', 'ClockDial', 'ClockPWA', 'ClockPreferences',
+    'ClockAssembly', 'ClockCore', 'ClockDial', 'ClockEnergy', 'ClockPWA', 'ClockPreferences',
     'ClockScene', 'ClockSettings', 'ClockTheme', 'ClockTilt',
   ]);
 

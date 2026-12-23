@@ -461,6 +461,119 @@ body.lume-active .space-bg {
 .watch-3d-root.exploded .layer-core      { transform: translateZ(470px) scale(0.25); opacity: 0; }
 .watch-3d-root.exploded .layer-sapphire  { transform: translateZ(540px) scale(1.2); opacity: 0; }
 
+/* Animaciones de energía (js/energy.js): solo transform y opacity (compositor).
+   Viven delante del cristal, dentro de la escena 3D, y siguen la inclinación. */
+.energy-fx {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transform: translateZ(76px);
+    transition: opacity 0.6s ease;
+}
+
+.watch-3d-root.exploded .energy-fx {
+    opacity: 0;
+    transition: none;
+}
+
+.energy-fx > span {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    border-radius: 50%;
+    will-change: transform, opacity;
+}
+
+/* Destello: anillo de luz que sale de la esfera (WAAPI desde energy.js). */
+.energy-flash {
+    width: 62%;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%) scale(0.82);
+    opacity: 0;
+    border: 3px solid rgba(var(--accent-primary-pale-rgb), 0.95);
+    box-shadow: 0 0 26px rgba(var(--accent-primary-rgb), 0.75), inset 0 0 26px rgba(var(--accent-primary-rgb), 0.5);
+}
+
+/* Latido de la corona central en cada segundo. */
+.energy-pulse {
+    width: 7%;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%) scale(0.5);
+    opacity: 0;
+    background: radial-gradient(circle, rgba(var(--accent-primary-pale-rgb), 0.9) 0%, rgba(var(--accent-primary-rgb), 0.55) 45%, transparent 70%);
+}
+
+/* Ondas desde el centro: tres anillos escalonados que se expanden y se desvanecen. */
+.energy-wave {
+    display: none;
+    width: 56%;
+    aspect-ratio: 1;
+    border: 1.5px solid rgba(var(--accent-secondary-pale-rgb), 0.75);
+    box-shadow: 0 0 14px rgba(var(--accent-secondary-rgb), 0.35);
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.1);
+}
+
+.fx-waves .energy-wave {
+    display: block;
+    animation: energyWave 6s linear infinite;
+}
+
+.fx-waves .energy-wave:nth-child(2) { animation-delay: -2s; }
+.fx-waves .energy-wave:nth-child(3) { animation-delay: -4s; }
+
+@keyframes energyWave {
+    0%   { transform: translate(-50%, -50%) scale(0.1); opacity: 0.7; }
+    100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+
+/* Cometa: arco con estela y una cabeza brillante arriba; da una vuelta por minuto
+   (la animación la crea energy.js con la API de animaciones para alinearla al segundo). */
+.energy-comet {
+    display: none;
+    width: 63%;
+    aspect-ratio: 1;
+    margin: -31.5% 0 0 -31.5%;
+}
+
+.energy-comet::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg,
+        transparent 0 72%,
+        rgba(var(--accent-primary-rgb), 0.15) 82%,
+        rgba(var(--accent-primary-pale-rgb), 0.95) 100%);
+    -webkit-mask: radial-gradient(farthest-side, transparent 98.4%, #000 99%);
+    mask: radial-gradient(farthest-side, transparent 98.4%, #000 99%);
+}
+
+.energy-comet::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -1.5%;
+    width: 2.4%;
+    aspect-ratio: 1;
+    margin-left: -1.2%;
+    border-radius: 50%;
+    background: rgb(var(--accent-primary-pale-rgb));
+    box-shadow: 0 0 10px 3px rgba(var(--accent-primary-rgb), 0.9);
+}
+
+.fx-comet .energy-comet {
+    display: block;
+}
+
+.reduced-motion .energy-fx {
+    display: none;
+}
+
+body.lume-active .energy-fx {
+    opacity: 0.55;
+}
+
 /* Flujo de los cinco elementos (tema «elementos»): un anillo con el ciclo madera →
    fuego → tierra → metal → agua y su resplandor giran alrededor de la caja. Solo
    se anima transform (compositor), así no hay recálculo de estilos por frame. */

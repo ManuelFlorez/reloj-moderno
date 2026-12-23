@@ -24,6 +24,10 @@
         sweepMode: initialToggles.sweepMode,
         lumeActive: initialToggles.lumeActive,
         autoAsteroids: initialToggles.autoAsteroids,
+        minuteFlash: initialToggles.minuteFlash,
+        secondPulse: initialToggles.secondPulse,
+        centerWaves: initialToggles.centerWaves,
+        orbitComet: initialToggles.orbitComet,
         hourFormat: storedPreferences.hourFormat,
         dateFormat: storedPreferences.dateFormat,
         theme: storedPreferences.theme
@@ -71,6 +75,9 @@
     let lastDigitalDateTime = '';
     let lastDigitalDate = '';
     let lastTriggeredMinuteKey = '';
+
+    // Animaciones de energía (js/energy.js): destello, latido, ondas y cometa.
+    const energy = window.ClockEnergy.create({ state, prefersReducedMotion });
 
     function renderDigitalClock(d) {
         const digitalText = Core.formatClockTime(d, state.hourFormat);
@@ -149,6 +156,7 @@
         }
 
         renderDigitalClock(d);
+        energy.tick(d);
 
         // Lluvia automática de asteroides + constelación cada minuto (segundo 00)
         const minuteKey = `${hours}:${min}`;
@@ -216,6 +224,13 @@
     const btnSweep = document.getElementById('btnSweep');
     const btnLume = document.getElementById('btnLume');
     const btnAutoAsteroids = document.getElementById('btnAutoAsteroids');
+    // Interruptores de las animaciones de energía: [botón, clave de estado, descripción].
+    const energyControls = [
+        ['btnMinuteFlash', 'minuteFlash', 'Destello de luz al cambiar el minuto (más grande en cada hora)'],
+        ['btnSecondPulse', 'secondPulse', 'Latido de la corona central en cada segundo'],
+        ['btnCenterWaves', 'centerWaves', 'Ondas que nacen en el centro de la esfera'],
+        ['btnOrbitComet', 'orbitComet', 'Cometa que da una vuelta a la esfera cada minuto']
+    ].map(([id, key, title]) => ({ button: document.getElementById(id), key, title }));
     const btnFullscreen = document.getElementById('btnFullscreen');
     const btnHourFormat = document.getElementById('btnHourFormat');
     const themeSelect = document.getElementById('themeSelect');
@@ -266,6 +281,17 @@
         btnAutoAsteroids.title = reducedMotion
             ? 'No disponible con movimiento reducido'
             : 'Activar o desactivar la lluvia automática de asteroides cada minuto';
+
+        // Igual que la lluvia automática: deshabilitadas con movimiento reducido sin
+        // tocar la preferencia guardada.
+        for (const { button, key, title } of energyControls) {
+            const active = !reducedMotion && state[key];
+            button.disabled = reducedMotion;
+            button.classList.toggle('active-cyan', active);
+            button.setAttribute('aria-pressed', String(active));
+            button.title = reducedMotion ? 'No disponible con movimiento reducido' : title;
+        }
+        energy.sync();
 
         btnHourFormat.setAttribute('aria-pressed', String(state.hourFormat === '12'));
         themeSelect.value = state.theme;
@@ -348,6 +374,7 @@
         state.sweepMode = toggles.sweepMode;
         state.lumeActive = toggles.lumeActive;
         state.autoAsteroids = toggles.autoAsteroids;
+        for (const { key } of energyControls) state[key] = toggles[key];
 
         if (state.hourFormat !== preferences.hourFormat) {
             state.hourFormat = preferences.hourFormat;
@@ -464,6 +491,15 @@
         savePreferences();
     });
 
+    for (const { button, key } of energyControls) {
+        button.addEventListener('click', () => {
+            if (prefersReducedMotion.matches) return;
+            state[key] = !state[key];
+            syncControls();
+            savePreferences();
+        });
+    }
+
     btnHourFormat.addEventListener('click', toggleHourFormat);
     themeSelect.addEventListener('change', () => {
         applyTheme(themeSelect.value);
@@ -490,6 +526,7 @@
         state.etherActive = toggles.etherActive;
         state.sweepMode = toggles.sweepMode;
         state.autoAsteroids = toggles.autoAsteroids;
+        for (const { key } of energyControls) state[key] = toggles[key];
 
         if (reduced) {
             scene.stopShower();
@@ -542,6 +579,7 @@
 
         document.body.classList.remove('page-hidden');
         lastTime = null;
+        energy.reset();
         scheduleClockUpdate();
     });
 
