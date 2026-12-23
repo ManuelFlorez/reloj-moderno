@@ -514,13 +514,16 @@ body.lume-active .space-bg {
     transform: translate(-50%, -50%) scale(0.1);
 }
 
-.fx-waves .energy-wave {
+.fx-waves .energy-wave,
+.fx-waves-preview .energy-wave {
     display: block;
     animation: energyWave 6s linear infinite;
 }
 
-.fx-waves .energy-wave:nth-child(2) { animation-delay: -2s; }
-.fx-waves .energy-wave:nth-child(3) { animation-delay: -4s; }
+.fx-waves .energy-wave:nth-child(2),
+.fx-waves-preview .energy-wave:nth-child(2) { animation-delay: -2s; }
+.fx-waves .energy-wave:nth-child(3),
+.fx-waves-preview .energy-wave:nth-child(3) { animation-delay: -4s; }
 
 @keyframes energyWave {
     0%   { transform: translate(-50%, -50%) scale(0.1); opacity: 0.7; }
@@ -562,7 +565,8 @@ body.lume-active .space-bg {
     box-shadow: 0 0 10px 3px rgba(var(--accent-primary-rgb), 0.9);
 }
 
-.fx-comet .energy-comet {
+.fx-comet .energy-comet,
+.fx-comet-preview .energy-comet {
     display: block;
 }
 
@@ -577,7 +581,8 @@ body.lume-active .space-bg {
     overflow: hidden;
 }
 
-.fx-glare > .glass-glare {
+.fx-glare > .glass-glare,
+.fx-glare-preview > .glass-glare {
     display: block;
 }
 

@@ -10,7 +10,7 @@ Una experiencia visual interactiva de reloj con una estética futurista, mecáni
 - Esfera SVG compuesta por capas con profundidad 3D, engranajes, volante, índices, tornillos y fase lunar.
 - Inclinación interactiva con mouse y pantalla táctil, limitada al escenario del reloj.
 - Animación de ensamblaje del reloj, reproducible desde los controles o con el atajo `R`.
-- Atajos globales de teclado para reconstruir, Lume, pantalla completa e inclinación 3D.
+- Atajos globales de teclado para reconstruir, Lume, pantalla completa e inclinación 3D, y teclas `1`–`9` para ver cada animación al instante.
 - Cuatro paletas de tema (Cian por defecto, Oro, Esmeralda y Cinco elementos), aplicables en caliente sin recargar también en los canvas; los materiales metálicos del SVG acompañan al tema. **Cinco elementos** recorre los colores de Wu Xing uno por uno (madera, fuego, tierra, metal y agua, 4 s cada uno) y termina con la combinación de los cinco (10 s), en un ciclo de 30 s, con un anillo giratorio y un remolino neón de arcos de colores que se agrandan y se achican alrededor de la caja (tocan el borde en el mínimo y se separan de la esfera en el máximo) y el color de las partículas, y queda en una paleta estática con movimiento reducido.
 - Modo Lume, partículas de éter y lluvia de asteroides con constelaciones zodiacales.
 - Panel de ajustes plegable y accesible para los controles secundarios.
@@ -91,6 +91,17 @@ Los atajos globales se ignoran si el panel de ajustes está abierto, si el foco 
 | `L` | Activa o desactiva el modo Lume. |
 | `F` | Entra o sale de pantalla completa. |
 | `Espacio` | Activa o pausa la inclinación 3D. |
+| `1` | Vista previa: destello de minuto. |
+| `2` | Vista previa: destello de hora (más grande). |
+| `3` | Vista previa: latido del segundero (tres latidos). |
+| `4` | Vista previa: ondas desde el centro (7 s). |
+| `5` | Vista previa: cometa orbital (una vuelta rápida de 4 s). |
+| `6` | Vista previa: reflejo de cristal (barrido de 1,6 s). |
+| `7` | Vista previa: constelación que se dibuja poco a poco (con lluvia de asteroides). |
+| `8` | Vista previa: marea de éter en espiral (requiere partículas de éter activas). |
+| `9` | Vista previa: eclipse (12 s). |
+
+Las teclas `1`–`9` lanzan la animación una vez aunque su interruptor de Ajustes esté apagado y sin cambiar las preferencias; con movimiento reducido no hacen nada y lo avisan en una región `role="status"`.
 
 Las preferencias de estos controles (incluidos tema, formato horario y formato de fecha) se guardan en `localStorage` cuando el navegador lo permite. Si el sistema tiene activado reducir movimiento, los controles manuales de inclinación 3D, partículas de éter y segundero fluido pueden activarse igualmente; al desactivar la preferencia del sistema se recuperan las preferencias guardadas. Si no hay ninguna guardada, los toggles parten desactivados en movimiento reducido y activados en modo normal.
 
@@ -172,6 +183,7 @@ La suite E2E está dividida por área para localizar rápido qué funcionalidad 
 | `tests/digital-clock.spec.js` | Formato HH:MM:SS, `datetime` ISO, fecha local, alternancia 12/24 h y formatos de fecha configurables. |
 | `tests/settings.spec.js` | Fondo/blur de barra y panel, toggles con `aria-pressed`, diálogo con foco atrapado (incluidos los selectores), cierre, persistencia, restablecimiento con confirmación, sincronización entre pestañas y normalización de preferencias. |
 | `tests/themes.spec.js` | Cambio entre Cian, Oro y Esmeralda en caliente (SVG, materiales, canvas y `theme-color`), persistencia y compatibilidad con preferencias antiguas. |
+| `tests/animation-shortcuts.spec.js` | Atajos 1–9 de vista previa: lanzan cada animación aunque su interruptor esté apagado, respetan modificadores, foco, panel abierto y movimiento reducido, y avisan por una región `role=status`. |
 | `tests/energy.spec.js` / `tests/animations.spec.js` | Animaciones: latido, ondas, cometa, destello, reflejo de cristal, constelaciones progresivas, marea de éter y eclipse (con reloj simulado), interruptores, persistencia y movimiento reducido. |
 | `tests/elements-theme.spec.js` | Tema Cinco elementos: anillo giratorio, secuencia elemento a elemento y combinación final, flujo de color en canvas, retirada al cambiar de tema, persistencia y paleta estática con movimiento reducido. |
 | `tests/shortcuts.spec.js` | Atajos globales R, L, F y Espacio, modificadores, foco y panel abierto. |

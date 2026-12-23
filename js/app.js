@@ -302,7 +302,8 @@
             toggle3D: () => toggle3D(),
             rebuild: () => assembly.run(),
             toggleLume: () => toggleLume(),
-            toggleFullscreen: () => toggleFullscreen()
+            toggleFullscreen: () => toggleFullscreen(),
+            previewAnimation: slot => energy.preview(slot)
         }
     });
 

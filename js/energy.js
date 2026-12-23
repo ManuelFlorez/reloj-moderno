@@ -23,6 +23,14 @@
         ['btnEclipse', 'eclipse', 'Eclipse: la luna cruza la esfera cada media hora']
     ]);
 
+    // Vista previa con atajos de teclado (teclas 1–9): lanzan cada animación una vez
+    // aunque su interruptor esté apagado. Solo se bloquean con movimiento reducido.
+    const PREVIEW_LABELS = Object.freeze([
+        'Destello de minuto', 'Destello de hora', 'Latido del segundero',
+        'Ondas del centro', 'Cometa orbital', 'Reflejo de cristal',
+        'Constelaciones', 'Marea de éter', 'Eclipse'
+    ]);
+
     // scene: expone triggerEtherTide. onChange: se llama tras pulsar un interruptor
     // (la app sincroniza controles y guarda las preferencias).
     function create({ state, prefersReducedMotion, scene, onChange }) {
@@ -32,6 +40,8 @@
         const comet = container.querySelector('.energy-comet');
         const eclipseMoon = container.querySelector('.eclipse-moon');
         const eclipseShade = container.querySelector('.eclipse-shade');
+        const glareSheen = root.document.getElementById('glassGlareSheen');
+        const previewStatus = root.document.getElementById('previewStatus');
         const controls = CONTROLS.map(([id, key, title]) => ({
             button: root.document.getElementById(id), key, title
         }));
@@ -122,6 +132,66 @@
             if (events.minute && date.getMinutes() === 30 && isOn('eclipse')) playEclipse();
         }
 
+        // Mantiene una clase en el contenedor durante `ms` (varias llamadas la renuevan).
+        const previewTimers = new Map();
+        function holdClass(className, ms) {
+            container.classList.add(className);
+            clearTimeout(previewTimers.get(className));
+            previewTimers.set(className, setTimeout(() => {
+                container.classList.remove(className);
+                previewTimers.delete(className);
+            }, ms));
+        }
+
+        function announce(message) {
+            if (!previewStatus) return;
+            previewStatus.textContent = '';
+            // Se vacía y se rellena en otro turno para que el lector lo anuncie siempre.
+            setTimeout(() => { previewStatus.textContent = message; }, 30);
+        }
+
+        // Lanza la animación `slot` (1–9) una vez. Devuelve su nombre o null si no se pudo.
+        function preview(slot) {
+            const label = PREVIEW_LABELS[slot - 1];
+            if (!label) return null;
+            if (prefersReducedMotion.matches) {
+                announce('Las animaciones no están disponibles con movimiento reducido');
+                return null;
+            }
+            switch (slot) {
+                case 1: playFlash(false); break;
+                case 2: playFlash(true); break;
+                case 3:
+                    playPulse();
+                    setTimeout(playPulse, 700);
+                    setTimeout(playPulse, 1400);
+                    break;
+                case 4: holdClass('fx-waves-preview', 7000); break;
+                case 5:
+                    holdClass('fx-comet-preview', 4200);
+                    play(comet, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 4000, easing: 'ease-in-out' });
+                    break;
+                case 6:
+                    holdClass('fx-glare-preview', 1800);
+                    play(glareSheen, [
+                        { transform: 'translate3d(9%, -9%, 0)' },
+                        { transform: 'translate3d(-9%, 9%, 0)' }
+                    ], { duration: 1600, easing: 'ease-in-out' });
+                    break;
+                case 7: scene.triggerShower(false, { forceReveal: true }); break;
+                case 8:
+                    if (!state.etherActive) {
+                        announce('Activa las partículas de éter para ver la marea');
+                        return null;
+                    }
+                    scene.triggerEtherTide({ force: true });
+                    break;
+                default: playEclipse();
+            }
+            announce(`Vista previa: ${label}`);
+            return label;
+        }
+
         // Al volver de una pestaña oculta se reinicia la referencia y se realinea el cometa.
         function reset() {
             previous = null;
@@ -155,8 +225,8 @@
             });
         }
 
-        return Object.freeze({ sync, syncControls, applyToggles, tick, reset });
+        return Object.freeze({ sync, syncControls, applyToggles, tick, reset, preview });
     }
 
-    root.ClockEnergy = Object.freeze({ create });
+    root.ClockEnergy = Object.freeze({ create, PREVIEW_LABELS });
 })(window);

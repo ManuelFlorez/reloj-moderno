@@ -352,6 +352,8 @@
     </nav>
 
     <!-- Panel de ajustes: diálogo modal nativo con foco atrapado por el navegador -->
+    <p class="sr-only" id="previewStatus" role="status"></p>
+
     <dialog class="settings-panel" id="settingsPanel" aria-modal="true" aria-label="Ajustes del reloj">
         <button type="button" class="ctrl-btn active-cyan" id="btnToggle3D" title="Pausar o reanudar inclinación 3D interactiva" aria-pressed="true" aria-keyshortcuts="Space">
             <span>Inclinación 3D</span>
@@ -441,6 +443,7 @@
         <p class="settings-note" id="preferencesStatus" role="status"></p>
 
         <p class="settings-note" id="shortcutsNote">Atajos: R reconstruir · L lume · F pantalla completa · Espacio inclinación 3D</p>
+        <p class="settings-note" id="previewShortcutsNote">Vista previa de animaciones (con el panel cerrado): 1 destello de minuto · 2 destello de hora · 3 latido · 4 ondas · 5 cometa · 6 reflejo · 7 constelaciones · 8 marea de éter · 9 eclipse</p>
         <p class="settings-note" id="reducedMotionNote" hidden>Movimiento reducido activo: engranajes, volante y fase lunar siguen pausados.</p>
 
         <button type="button" class="ctrl-btn settings-close" id="btnCloseSettings" title="Cerrar ajustes">
