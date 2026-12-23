@@ -46,6 +46,44 @@
             if (zodiacIdx >= 0) drawConstellation(Core.ZODIAC_CONSTELLATIONS[zodiacIdx]);
         }
 
+        // Progreso de aparición de la constelación (1 = completa). Mientras anima, un
+        // bucle rAF propio redibuja el canvas pequeño; al terminar no queda nada activo.
+        const CONSTELLATION_REVEAL_MS = 1800;
+        let constellationProgress = 1;
+        let constellationRevealRaf = null;
+
+        function stopConstellationReveal() {
+            if (constellationRevealRaf !== null) {
+                cancelAnimationFrame(constellationRevealRaf);
+                constellationRevealRaf = null;
+            }
+            constellationProgress = 1;
+        }
+
+        function startConstellationReveal(sign) {
+            stopConstellationReveal();
+            if (!state.constellationReveal || prefersReducedMotion.matches) {
+                drawConstellation(sign);
+                return;
+            }
+            const startedAt = performance.now();
+            constellationProgress = 0;
+            const step = now => {
+                const t = Math.min(1, (now - startedAt) / CONSTELLATION_REVEAL_MS);
+                // easeOutCubic: las primeras líneas aparecen rápido y la última se asienta.
+                constellationProgress = 1 - Math.pow(1 - t, 3);
+                if (t >= 1) {
+                    constellationRevealRaf = null;
+                    constellationProgress = 1;
+                } else {
+                    constellationRevealRaf = requestAnimationFrame(step);
+                }
+                if (zodiacIdx >= 0) drawConstellation(Core.ZODIAC_CONSTELLATIONS[zodiacIdx]);
+            };
+            constellationRevealRaf = requestAnimationFrame(step);
+            drawConstellation(sign);
+        }
+
         function drawConstellation(sign) {
             const w = CONSTELLATION_W;
             const h = CONSTELLATION_H;
@@ -54,6 +92,7 @@
             const padX = 16;
             const padY = 10;
             const pts = Core.getConstellationPoints(sign, w, h, padX, padY);
+            const reveal = Core.getConstellationReveal(sign, constellationProgress);
 
             // Líneas de conexión sutiles con los colores del tema activo
             const palette = themePalette.constellation;
@@ -65,21 +104,29 @@
             cCtx.strokeStyle = lineGrad;
             cCtx.lineWidth = 1.25;
             cCtx.beginPath();
-            sign.lines.forEach(([a, b]) => {
+            sign.lines.forEach(([a, b], index) => {
+                const fraction = reveal.segments[index];
+                if (fraction <= 0) return;
                 cCtx.moveTo(pts[a].x, pts[a].y);
-                cCtx.lineTo(pts[b].x, pts[b].y);
+                cCtx.lineTo(
+                    pts[a].x + (pts[b].x - pts[a].x) * fraction,
+                    pts[a].y + (pts[b].y - pts[a].y) * fraction
+                );
             });
             cCtx.stroke();
 
-            // Nodos de estrellas brillantes
+            // Nodos de estrellas brillantes: se encienden cuando llega la primera línea
             pts.forEach((p, idx) => {
-                const r = idx % 2 === 0 ? 3.2 : 2.3;
+                const lit = reveal.stars[idx];
+                if (lit <= 0) return;
+                const r = (idx % 2 === 0 ? 3.2 : 2.3) * (0.55 + 0.45 * lit);
                 const halo = cCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3.8);
                 halo.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
                 halo.addColorStop(0.35, idx % 2 === 0
                     ? `rgba(${palette.primary}, 0.5)`
                     : `rgba(${palette.secondary}, 0.45)`);
                 halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                cCtx.globalAlpha = lit;
                 cCtx.fillStyle = halo;
                 cCtx.beginPath();
                 cCtx.arc(p.x, p.y, r * 3.8, 0, Math.PI * 2);
@@ -89,6 +136,7 @@
                 cCtx.beginPath();
                 cCtx.arc(p.x, p.y, r * 0.7, 0, Math.PI * 2);
                 cCtx.fill();
+                cCtx.globalAlpha = 1;
             });
 
             zodiacNameEl.textContent = sign.name;
@@ -172,6 +220,7 @@
                 constellationAnnounceTimer = null;
             }
             constellationStatus.textContent = '';
+            stopConstellationReveal();
             zodiacOverlay.classList.remove('visible');
             document.getElementById('btnAsteroids').classList.remove('active-cyan');
         }
@@ -217,13 +266,53 @@
             }
         }
 
+        // Marea de partículas: durante unos segundos el éter gira en espiral alrededor
+        // del reloj (rotación de posiciones con una ligera atracción al centro) y
+        // después recupera su movimiento normal. No crea ni reinicia partículas.
+        const TIDE_DURATION_MS = 4500;
+        const TIDE_MAX_RADIANS_PER_SECOND = 1.6;
+        const TIDE_PULL_PER_SECOND = 0.16;
+        let tideStartedAt = null;
+
+        function triggerEtherTide() {
+            if (prefersReducedMotion.matches || !state.etherActive || !state.etherTide) return;
+            tideStartedAt = performance.now();
+            etherCanvas.dataset.tide = 'active';
+            requestUpdate();
+        }
+
+        function tideStrength() {
+            if (tideStartedAt === null) return 0;
+            const elapsed = performance.now() - tideStartedAt;
+            if (elapsed >= TIDE_DURATION_MS) {
+                tideStartedAt = null;
+                delete etherCanvas.dataset.tide;
+                return 0;
+            }
+            return Core.getTideStrength(elapsed, TIDE_DURATION_MS);
+        }
+
         function updateEther(dt) {
             if (!state.etherActive) return;
             eCtx.clearRect(0, 0, canvasWidth, canvasHeight);
 
+            const tide = tideStrength();
+            const centerX = canvasWidth / 2;
+            const centerY = canvasHeight / 2;
+            const swirl = TIDE_MAX_RADIANS_PER_SECOND * tide * dt;
+            const pull = 1 - TIDE_PULL_PER_SECOND * tide * dt;
+            const cosSwirl = Math.cos(swirl);
+            const sinSwirl = Math.sin(swirl);
+
             etherMotes.forEach(m => {
                 m.x += m.vx * dt;
                 m.y += m.vy * dt;
+                if (tide > 0) {
+                    const dx = (m.x - centerX) * pull;
+                    const dy = (m.y - centerY) * pull;
+                    m.x = centerX + dx * cosSwirl - dy * sinSwirl;
+                    m.y = centerY + dx * sinSwirl + dy * cosSwirl;
+                }
 
                 if (m.y < -12) {
                     m.y = canvasHeight + 12;
@@ -284,7 +373,7 @@
             // Rotar secuencialmente a la siguiente constelación zodiacal
             zodiacIdx = Core.nextConstellationIndex(zodiacIdx);
             const sign = Core.ZODIAC_CONSTELLATIONS[zodiacIdx];
-            drawConstellation(sign);
+            startConstellationReveal(sign);
             zodiacOverlay.classList.add('visible');
 
             // Anunciar a lectores de pantalla solo cuando el usuario lo pide;
@@ -441,6 +530,7 @@
             updateEther,
             updateAsteroids,
             triggerShower: triggerAsteroidShower,
+            triggerEtherTide,
             stopShower: stopAsteroidShower,
             hasParticles,
             refreshTheme

@@ -226,6 +226,31 @@
         return { second, minute, hour };
     }
 
+    // Aparición progresiva de una constelación: `progress` va de 0 a 1. Las líneas se
+    // dibujan una tras otra (fracción 0..1 de cada segmento) y cada estrella se
+    // enciende cuando llega la primera línea que toca; las estrellas sueltas lo hacen
+    // al final. Es una función pura para poder probarla.
+    function getConstellationReveal(sign, progress) {
+        const p = Math.max(0, Math.min(1, progress));
+        const count = sign.lines.length;
+        const position = p * count;
+        const segments = sign.lines.map((_, index) => Math.max(0, Math.min(1, position - index)));
+        const starCount = sign.stars ? sign.stars.length : Math.max(0, ...sign.lines.flat()) + 1;
+        const stars = Array.from({ length: starCount }, (_, star) => {
+            const touching = sign.lines
+                .map((line, index) => (line.includes(star) ? segments[index] : null))
+                .filter(value => value !== null);
+            return touching.length > 0 ? Math.max(...touching) : p;
+        });
+        return { segments, stars };
+    }
+
+    // Intensidad (0..1) de la marea de partículas: sube y baja suavemente en `durationMs`.
+    function getTideStrength(elapsedMs, durationMs) {
+        if (elapsedMs <= 0 || elapsedMs >= durationMs) return 0;
+        return Math.sin((elapsedMs / durationMs) * Math.PI);
+    }
+
     function getConstellationPoints(sign, width, height, padX = 16, padY = 10) {
         return sign.stars.map(([nx, ny]) => ({
             x: padX + nx * (width - padX * 2),
@@ -271,6 +296,8 @@
         normalizeTheme,
         mixElementColor,
         getClockTickEvents,
+        getConstellationReveal,
+        getTideStrength,
         getElementFlowColors,
         getConstellationPoints,
         nextConstellationIndex

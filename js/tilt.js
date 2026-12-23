@@ -12,6 +12,15 @@
         // Parallax 3D interactivo con mouse / touch (pointer events + rAF)
         const stage = document.getElementById('stage');
         const watchRoot = document.getElementById('watchRoot');
+        // Reflejo de cristal: se desplaza en sentido contrario a la inclinación. Se
+        // escribe solo su transform (compositor) para no invalidar el estilo del SVG.
+        const glareSheen = document.getElementById('glassGlareSheen');
+        const GLARE_SHIFT_PERCENT = 9;
+        function moveGlare(nx, ny) {
+            if (glareSheen) {
+                glareSheen.style.transform = `translate3d(${(-nx * GLARE_SHIFT_PERCENT).toFixed(2)}%, ${(-ny * GLARE_SHIFT_PERCENT).toFixed(2)}%, 0)`;
+            }
+        }
         let tiltRafId = null;
         let pendingTilt = null;
 
@@ -29,6 +38,7 @@
             if (animated) watchRoot.classList.add('resetting-tilt');
             watchRoot.style.setProperty('--tilt-x', '0deg');
             watchRoot.style.setProperty('--tilt-y', '0deg');
+            moveGlare(0, 0);
             if (animated) {
                 tiltResetTimer = setTimeout(() => {
                     tiltResetTimer = null;
@@ -45,6 +55,7 @@
             const ny = Math.max(-1, Math.min(1, ((clientY - rect.top) / rect.height) * 2 - 1));
             watchRoot.style.setProperty('--tilt-x', `${(-ny * MAX_TILT_DEGREES).toFixed(2)}deg`);
             watchRoot.style.setProperty('--tilt-y', `${(nx * MAX_TILT_DEGREES).toFixed(2)}deg`);
+            moveGlare(nx, ny);
         }
 
         function handleTilt(clientX, clientY) {
@@ -98,6 +109,7 @@
             watchRoot.classList.remove('resetting-tilt');
             watchRoot.style.setProperty('--tilt-x', '0deg');
             watchRoot.style.setProperty('--tilt-y', '0deg');
+            moveGlare(0, 0);
         }
 
         return Object.freeze({ reset: resetTilt, cancelPending });
