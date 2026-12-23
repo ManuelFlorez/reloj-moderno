@@ -23,9 +23,28 @@
     const THEMES = Object.freeze({
         cian: Object.freeze({ id: 'cian', label: 'Cian', themeColor: '#030408' }),
         oro: Object.freeze({ id: 'oro', label: 'Oro', themeColor: '#060403' }),
-        esmeralda: Object.freeze({ id: 'esmeralda', label: 'Esmeralda', themeColor: '#030806' })
+        esmeralda: Object.freeze({ id: 'esmeralda', label: 'Esmeralda', themeColor: '#030806' }),
+        elementos: Object.freeze({ id: 'elementos', label: 'Cinco elementos', themeColor: '#04050a' })
     });
     const THEME_IDS = Object.freeze(Object.keys(THEMES));
+    // Tema «Cinco elementos» (Wu Xing). Colores en el orden del ciclo generativo:
+    // la madera alimenta al fuego, el fuego crea tierra (ceniza), la tierra contiene
+    // al metal, el metal condensa el agua y el agua nutre a la madera.
+    const ELEMENT_FLOW = Object.freeze([
+        Object.freeze({ id: 'madera', label: 'Madera', rgb: Object.freeze([74, 222, 128]) }),
+        Object.freeze({ id: 'fuego', label: 'Fuego', rgb: Object.freeze([251, 85, 60]) }),
+        Object.freeze({ id: 'tierra', label: 'Tierra', rgb: Object.freeze([226, 164, 52]) }),
+        Object.freeze({ id: 'metal', label: 'Metal', rgb: Object.freeze([226, 232, 240]) }),
+        Object.freeze({ id: 'agua', label: 'Agua', rgb: Object.freeze([56, 160, 248]) })
+    ]);
+    // Secuencia del tema (debe coincidir con los keyframes elementsColor/Combined/
+    // SoloFade de styles.css): cada elemento solo durante 4 s (3 s fijo + 1 s de
+    // transición al siguiente, salvo el agua, que se mantiene) y después 10 s con
+    // los cinco combinados.
+    const ELEMENT_SOLO_MS = 4000;
+    const ELEMENT_SOLO_BLEND_MS = 1000;
+    const ELEMENT_COMBINED_MS = 10000;
+    const ELEMENT_FLOW_PERIOD_MS = ELEMENT_SOLO_MS * 5 + ELEMENT_COMBINED_MS;
     const DEFAULT_DATE_FORMAT = 'dmy';
     const DATE_FORMATS = Object.freeze({
         dmy: Object.freeze({ id: 'dmy', label: 'DD/MM/AAAA' }),
@@ -154,6 +173,44 @@
         return Object.prototype.hasOwnProperty.call(THEMES, value) ? value : DEFAULT_THEME;
     }
 
+    // Color a lo largo del ciclo de elementos: `position` se mide en elementos
+    // (0 = madera pura, 0.5 = mitad madera / mitad fuego, 5 = vuelve a madera).
+    function mixElementColor(position) {
+        const count = ELEMENT_FLOW.length;
+        const wrapped = ((position % count) + count) % count;
+        const index = Math.floor(wrapped);
+        const t = wrapped - index;
+        const from = ELEMENT_FLOW[index].rgb;
+        const to = ELEMENT_FLOW[(index + 1) % count].rgb;
+        return from.map((channel, i) => Math.round(channel + (to[i] - channel) * t));
+    }
+
+    // Tres colores del tema en un instante de la secuencia. Durante los 20 s de
+    // «un elemento a la vez» los tres colores son el del elemento en curso (con una
+    // transición de 1 s hacia el siguiente); en los 10 s finales son tres tonos
+    // repartidos por todo el ciclo que giran juntos, la combinación de los cinco.
+    function getElementFlowColors(elapsedMs, periodMs = ELEMENT_FLOW_PERIOD_MS) {
+        const count = ELEMENT_FLOW.length;
+        const t = ((elapsedMs % periodMs) + periodMs) % periodMs;
+        const soloTotal = ELEMENT_SOLO_MS * count;
+        if (t < soloTotal) {
+            const index = Math.floor(t / ELEMENT_SOLO_MS);
+            const rest = t - index * ELEMENT_SOLO_MS;
+            const blendStart = ELEMENT_SOLO_MS - ELEMENT_SOLO_BLEND_MS;
+            // El último elemento (agua) se mantiene hasta que empieza la combinación.
+            const blend = index < count - 1 && rest > blendStart ? (rest - blendStart) / ELEMENT_SOLO_BLEND_MS : 0;
+            const color = mixElementColor(index + blend);
+            return { primary: color, secondary: color, tertiary: color };
+        }
+        const progress = (t - soloTotal) / (periodMs - soloTotal);
+        const position = (count - 1) + progress * count;
+        return {
+            primary: mixElementColor(position),
+            secondary: mixElementColor(position + count / 3),
+            tertiary: mixElementColor(position + (2 * count) / 3)
+        };
+    }
+
     function getConstellationPoints(sign, width, height, padX = 16, padY = 10) {
         return sign.stars.map(([nx, ny]) => ({
             x: padX + nx * (width - padX * 2),
@@ -175,6 +232,10 @@
         DEFAULT_THEME,
         THEMES,
         THEME_IDS,
+        ELEMENT_FLOW,
+        ELEMENT_SOLO_MS,
+        ELEMENT_COMBINED_MS,
+        ELEMENT_FLOW_PERIOD_MS,
         DEFAULT_DATE_FORMAT,
         DATE_FORMATS,
         DATE_FORMAT_IDS,
@@ -193,6 +254,8 @@
         nextHourFormat,
         normalizeDateFormat,
         normalizeTheme,
+        mixElementColor,
+        getElementFlowColors,
         getConstellationPoints,
         nextConstellationIndex
     });

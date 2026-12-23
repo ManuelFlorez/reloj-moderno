@@ -24,8 +24,9 @@ test('expone los datos del reloj y las opciones de formato y tema', () => {
   assert.deepEqual([...core.HOUR_FORMATS], ['24', '12']);
   assert.equal(core.DEFAULT_HOUR_FORMAT, '24');
   assert.equal(core.DEFAULT_THEME, 'cian');
-  assert.deepEqual(Object.keys(core.THEMES), ['cian', 'oro', 'esmeralda']);
-  assert.deepEqual([...core.THEME_IDS], ['cian', 'oro', 'esmeralda']);
+  assert.deepEqual(Object.keys(core.THEMES), ['cian', 'oro', 'esmeralda', 'elementos']);
+  assert.deepEqual([...core.THEME_IDS], ['cian', 'oro', 'esmeralda', 'elementos']);
+  assert.equal(core.THEMES.elementos.label, 'Cinco elementos');
   assert.equal(core.THEMES.cian.label, 'Cian');
   assert.equal(core.THEMES.oro.label, 'Oro');
   assert.equal(core.THEMES.esmeralda.label, 'Esmeralda');
@@ -182,4 +183,40 @@ test('getConstellationPoints interpola las estrellas dentro del lienzo', () => {
     assert.ok(point.x >= 16 && point.x <= 174);
     assert.ok(point.y >= 10 && point.y <= 140);
   }
+});
+
+test('mixElementColor recorre el ciclo madera, fuego, tierra, metal y agua y es periódico', () => {
+  const ids = [...core.ELEMENT_FLOW.map((element) => element.id)];
+  assert.deepEqual(ids, ['madera', 'fuego', 'tierra', 'metal', 'agua']);
+  core.ELEMENT_FLOW.forEach((element, index) => {
+    assert.deepEqual([...core.mixElementColor(index)], [...element.rgb]);
+  });
+  assert.deepEqual([...core.mixElementColor(5)], [...core.mixElementColor(0)]);
+  assert.deepEqual([...core.mixElementColor(-1)], [...core.ELEMENT_FLOW[4].rgb]);
+  // Punto medio entre madera (74, 222, 128) y fuego (251, 85, 60).
+  assert.deepEqual([...core.mixElementColor(0.5)], [163, 154, 94]);
+});
+
+test('getElementFlowColors muestra cada elemento solo durante 4 s y al final la combinación', () => {
+  const rgb = (index) => [...core.ELEMENT_FLOW[index].rgb];
+  assert.equal(core.ELEMENT_FLOW_PERIOD_MS, 30000);
+  // Un elemento a la vez: los tres colores coinciden.
+  [0, 1, 2, 3, 4].forEach((index) => {
+    const colors = core.getElementFlowColors(index * 4000 + 1500);
+    assert.deepEqual([...colors.primary], rgb(index));
+    assert.deepEqual([...colors.secondary], rgb(index));
+    assert.deepEqual([...colors.tertiary], rgb(index));
+  });
+  // El último segundo de cada elemento mezcla con el siguiente (menos el agua).
+  assert.deepEqual([...core.getElementFlowColors(3500).primary], [...core.mixElementColor(0.5)]);
+  assert.deepEqual([...core.getElementFlowColors(19500).primary], rgb(4));
+  // Combinación: tres tonos distintos entre sí que arrancan en el agua.
+  const combinedStart = core.getElementFlowColors(20000);
+  assert.deepEqual([...combinedStart.primary], rgb(4));
+  assert.notDeepEqual([...combinedStart.secondary], [...combinedStart.primary]);
+  assert.notDeepEqual([...combinedStart.tertiary], [...combinedStart.secondary]);
+  const combinedMid = core.getElementFlowColors(25000);
+  assert.notDeepEqual([...combinedMid.primary], [...combinedMid.secondary]);
+  // La secuencia es periódica.
+  assert.deepEqual([...core.getElementFlowColors(30000 + 1500).primary], rgb(0));
 });

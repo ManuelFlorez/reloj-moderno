@@ -57,3 +57,58 @@ test('readThemePalette acepta un objeto de estilos explícito', () => {
   const palette = theme.readThemePalette({ getPropertyValue: (name) => (name === '--accent-primary-rgb' ? '10, 20, 30' : '') });
   assert.equal(palette.constellation.primary, '10, 20, 30');
 });
+
+test('buildFlowPalette devuelve la misma forma que readThemePalette con tripletas rgb', () => {
+  const { theme } = loadTheme();
+  const palette = theme.buildFlowPalette({ primary: [56, 160, 248], secondary: [74, 222, 128], tertiary: [226, 164, 52] });
+  assert.equal(palette.constellation.primary, '56, 160, 248');
+  assert.equal(palette.constellation.secondary, '74, 222, 128');
+  assert.deepEqual([...palette.etherColors], [palette.constellation.tertiary, '56, 160, 248', '74, 222, 128']);
+  assert.equal(palette.asteroidPalettes.length, 3);
+  for (const entry of palette.asteroidPalettes) {
+    assert.match(entry.core, /^\d{1,3}, \d{1,3}, \d{1,3}$/);
+    assert.match(entry.trail, /^\d{1,3}, \d{1,3}, \d{1,3}$/);
+  }
+});
+
+test('createElementFlow emite paletas, marca el elemento actual y se limpia al parar', () => {
+  const dataset = {};
+  let now = 0;
+  let intervalCallback = null;
+  let cleared = 0;
+  const sandbox = {
+    document: { documentElement: { dataset } },
+    performance: { now: () => now },
+    setInterval: (fn) => { intervalCallback = fn; return 1; },
+    clearInterval: () => { cleared += 1; },
+  };
+  vm.runInNewContext(read('clock-core.js'), sandbox, { filename: 'clock-core.js' });
+  vm.runInNewContext(read('theme.js'), sandbox, { filename: 'theme.js' });
+  const palettes = [];
+  const flow = sandbox.ClockTheme.createElementFlow({ onPalette: (palette) => palettes.push(palette) });
+  assert.equal(flow.isRunning(), false);
+  flow.start();
+  assert.equal(flow.isRunning(), true);
+  assert.equal(palettes.length, 1);
+  assert.equal(palettes[0].constellation.primary, '74, 222, 128');
+  assert.equal(dataset.elementFlow, 'madera');
+  flow.start();
+  assert.equal(palettes.length, 1);
+
+  now = 5000;
+  intervalCallback();
+  assert.equal(palettes.length, 2);
+  assert.equal(dataset.elementFlow, 'fuego');
+  assert.equal(palettes[1].constellation.primary, '251, 85, 60');
+
+  now = 25000;
+  intervalCallback();
+  assert.equal(dataset.elementFlow, 'combinado');
+
+  flow.stop();
+  assert.equal(flow.isRunning(), false);
+  assert.equal(cleared, 1);
+  assert.equal('elementFlow' in dataset, false);
+  flow.stop();
+  assert.equal(cleared, 1);
+});

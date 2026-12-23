@@ -21,7 +21,7 @@ test('carga, muestra el reloj digital y cambia de tema desde los ajustes', async
   await expect(panel).toBeVisible();
   const themeSelect = page.getByLabel('Tema');
   await expect(themeSelect).toHaveValue('cian');
-  await expect(themeSelect.locator('option')).toHaveText(['Cian', 'Oro', 'Esmeralda']);
+  await expect(themeSelect.locator('option')).toHaveText(['Cian', 'Oro', 'Esmeralda', 'Cinco elementos']);
 
   await themeSelect.selectOption('oro');
   await expect(html).toHaveAttribute('data-theme', 'oro');

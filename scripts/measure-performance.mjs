@@ -6,12 +6,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const indexPath = path.join(root, 'index.html');
 
-// Uso opcional: node scripts/measure-performance.mjs --json resultados.json
+// Uso opcional: node scripts/measure-performance.mjs --json resultados.json [--theme elementos]
 // Para comparar variantes: --file otra-copia.html
 const jsonFlagIndex = process.argv.indexOf('--json');
 const jsonPath = jsonFlagIndex !== -1 && process.argv[jsonFlagIndex + 1]
   ? path.resolve(process.argv[jsonFlagIndex + 1])
   : null;
+// --theme <id> mide con ese tema guardado en las preferencias (por defecto, el predeterminado).
+const themeFlagIndex = process.argv.indexOf('--theme');
+const themeId = themeFlagIndex !== -1 ? process.argv[themeFlagIndex + 1] : null;
 const fileFlagIndex = process.argv.indexOf('--file');
 const targetPath = fileFlagIndex !== -1 && process.argv[fileFlagIndex + 1]
   ? path.resolve(process.argv[fileFlagIndex + 1])
@@ -65,6 +68,16 @@ try {
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_THROTTLE_RATE });
+
+  if (themeId) {
+    await page.addInitScript((theme) => {
+      try {
+        localStorage.setItem('reloj-preferencias-v1', JSON.stringify({ theme }));
+      } catch {
+        // Sin localStorage se mide con el tema por defecto.
+      }
+    }, themeId);
+  }
 
   await page.addInitScript(() => {
     window.__perfFrames = [];
