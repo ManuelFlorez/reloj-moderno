@@ -111,6 +111,7 @@ Las herramientas de desarrollo (ESLint, html-validate, Playwright y axe-core) so
 - `js/canvas-scene.js`: partículas de éter, lluvia de asteroides y constelaciones zodiacales (`window.ClockScene`).
 - `js/assembly.js`: secuencia de auto-ensamblaje 3D (`window.ClockAssembly`).
 - `js/tilt.js`: inclinación 3D con ratón y táctil (`window.ClockTilt`).
+- `js/energy.js`: animaciones de energía (destello por minuto/hora, latido del segundero, ondas desde el centro y cometa orbital) solo con `transform`/`opacity` (`window.ClockEnergy`).
 - `js/settings.js`: panel de ajustes accesible (foco atrapado, Escape, clic fuera) y atajos de teclado (`window.ClockSettings`).
 - `js/app.js`: punto de composición y arranque: crea el estado compartido, conecta los módulos y mantiene el bucle del reloj, los controles, el restablecimiento y la sincronización de preferencias.
 - `manifest.webmanifest`: metadatos de la PWA e iconos instalables.
@@ -125,7 +126,7 @@ Todo son scripts clásicos (sin build, módulos ES ni dependencias en ejecución
 Orden de carga en `index.html` (cada script solo usa los anteriores):
 
 1. `<head>`: `clock-core.js` → `preferences.js` → `bootstrap.js` (tema antes del primer pintado).
-2. Final de `<body>`: `pwa.js` → `theme.js` → `dial.js` → `canvas-scene.js` → `assembly.js` → `tilt.js` → `settings.js` → `app.js`.
+2. Final de `<body>`: `pwa.js` → `theme.js` → `dial.js` → `canvas-scene.js` → `assembly.js` → `tilt.js` → `energy.js` → `settings.js` → `app.js`.
 
 Al añadir un módulo nuevo hay que cargarlo antes de `app.js`, añadirlo a `APP_SHELL` en `sw.js` y documentarlo aquí.
 

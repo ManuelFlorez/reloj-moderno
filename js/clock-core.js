@@ -211,6 +211,21 @@
         };
     }
 
+    // Qué «marcas» del reloj han ocurrido entre dos lecturas: cambio de segundo, de
+    // minuto y de hora (la hora implica minuto). Sin lectura previa no hay eventos,
+    // para no disparar efectos al arrancar o al volver a una pestaña oculta.
+    function getClockTickEvents(previous, current) {
+        if (!previous) return { second: false, minute: false, hour: false };
+        const day = date => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+        const hourKey = date => `${day(date)} ${date.getHours()}`;
+        const minuteKey = date => `${hourKey(date)}:${date.getMinutes()}`;
+        const secondKey = date => `${minuteKey(date)}:${date.getSeconds()}`;
+        const second = secondKey(previous) !== secondKey(current);
+        const minute = minuteKey(previous) !== minuteKey(current);
+        const hour = hourKey(previous) !== hourKey(current);
+        return { second, minute, hour };
+    }
+
     function getConstellationPoints(sign, width, height, padX = 16, padY = 10) {
         return sign.stars.map(([nx, ny]) => ({
             x: padX + nx * (width - padX * 2),
@@ -255,6 +270,7 @@
         normalizeDateFormat,
         normalizeTheme,
         mixElementColor,
+        getClockTickEvents,
         getElementFlowColors,
         getConstellationPoints,
         nextConstellationIndex

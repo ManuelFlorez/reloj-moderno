@@ -6,18 +6,23 @@
 
     const Core = root.ClockCore;
     const STORAGE_KEY = 'reloj-preferencias-v1';
-    const BOOLEAN_KEYS = Object.freeze(['is3DActive', 'etherActive', 'sweepMode', 'lumeActive', 'autoAsteroids']);
+    // Animaciones de energía (js/energy.js): destello por minuto, latido del segundero,
+    // ondas desde el centro y cometa orbital. Parten activas salvo con movimiento reducido.
+    const EFFECT_KEYS = Object.freeze(['minuteFlash', 'secondPulse', 'centerWaves', 'orbitComet']);
+    const BOOLEAN_KEYS = Object.freeze(['is3DActive', 'etherActive', 'sweepMode', 'lumeActive', 'autoAsteroids', ...EFFECT_KEYS]);
 
     // Valores por defecto de los toggles: los efectos parten activos salvo con
     // movimiento reducido, y el lume parte siempre apagado.
     function getDefaultToggles(reducedMotion = false) {
-        return {
+        const toggles = {
             is3DActive: !reducedMotion,
             etherActive: !reducedMotion,
             sweepMode: !reducedMotion,
             lumeActive: false,
             autoAsteroids: !reducedMotion
         };
+        for (const key of EFFECT_KEYS) toggles[key] = !reducedMotion;
+        return toggles;
     }
 
     // Normaliza datos crudos (cadena JSON u objeto). Los datos corruptos o desconocidos
@@ -104,6 +109,7 @@
     root.ClockPreferences = Object.freeze({
         STORAGE_KEY,
         BOOLEAN_KEYS,
+        EFFECT_KEYS,
         getDefaultToggles,
         parsePreferences,
         resolveToggles,

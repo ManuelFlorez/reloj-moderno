@@ -62,6 +62,15 @@
     <main class="perspective-stage" id="stage">
         <div class="watch-3d-root exploded" id="watchRoot" aria-hidden="true">
             <!-- Flujo de los cinco elementos: solo visible con el tema «Cinco elementos» -->
+            <!-- Animaciones de energía (js/energy.js): destello, latido, ondas y cometa -->
+            <div class="energy-fx" id="energyFx" aria-hidden="true">
+                <span class="energy-wave"></span>
+                <span class="energy-wave"></span>
+                <span class="energy-wave"></span>
+                <span class="energy-flash"></span>
+                <span class="energy-pulse"></span>
+                <span class="energy-comet"></span>
+            </div>
             <div class="elements-flow" aria-hidden="true">
                 <span class="elements-swirl elements-swirl-glow"></span>
                 <span class="elements-swirl elements-swirl-arcs"></span>
@@ -360,6 +369,22 @@
             <span>Lluvia automática</span>
         </button>
 
+        <button type="button" class="ctrl-btn active-cyan" id="btnMinuteFlash" title="Destello de luz al cambiar el minuto (más grande en cada hora)" aria-pressed="true">
+            <span>Destello por minuto</span>
+        </button>
+
+        <button type="button" class="ctrl-btn active-cyan" id="btnSecondPulse" title="Latido de la corona central en cada segundo" aria-pressed="true">
+            <span>Latido del segundero</span>
+        </button>
+
+        <button type="button" class="ctrl-btn active-cyan" id="btnCenterWaves" title="Ondas que nacen en el centro de la esfera" aria-pressed="true">
+            <span>Ondas del centro</span>
+        </button>
+
+        <button type="button" class="ctrl-btn active-cyan" id="btnOrbitComet" title="Cometa que da una vuelta a la esfera cada minuto" aria-pressed="true">
+            <span>Cometa orbital</span>
+        </button>
+
         <button type="button" class="ctrl-btn" id="btnFullscreen" title="Pantalla completa" aria-pressed="false" aria-keyshortcuts="F">
             <span id="fsLabel">Pantalla completa</span>
         </button>
@@ -407,6 +432,7 @@
     <script src="js/canvas-scene.js"></script>
     <script src="js/assembly.js"></script>
     <script src="js/tilt.js"></script>
+    <script src="js/energy.js"></script>
     <script src="js/settings.js"></script>
     <script src="js/app.js"></script>
 </body>
