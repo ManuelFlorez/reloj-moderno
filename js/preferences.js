@@ -6,9 +6,14 @@
 
     const Core = root.ClockCore;
     const STORAGE_KEY = 'reloj-preferencias-v1';
-    // Animaciones de energía (js/energy.js): destello por minuto, latido del segundero,
-    // ondas desde el centro y cometa orbital. Parten activas salvo con movimiento reducido.
-    const EFFECT_KEYS = Object.freeze(['minuteFlash', 'secondPulse', 'centerWaves', 'orbitComet']);
+    // Animaciones (js/energy.js y canvas-scene.js): destello por minuto, latido del
+    // segundero, ondas desde el centro, cometa orbital, reflejo de cristal, aparición
+    // progresiva de constelaciones, marea de éter cada hora y eclipse cada media hora.
+    // Parten activas salvo con movimiento reducido.
+    const EFFECT_KEYS = Object.freeze([
+        'minuteFlash', 'secondPulse', 'centerWaves', 'orbitComet',
+        'glassGlare', 'constellationReveal', 'etherTide', 'eclipse'
+    ]);
     const BOOLEAN_KEYS = Object.freeze(['is3DActive', 'etherActive', 'sweepMode', 'lumeActive', 'autoAsteroids', ...EFFECT_KEYS]);
 
     // Valores por defecto de los toggles: los efectos parten activos salvo con

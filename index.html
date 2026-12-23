@@ -70,6 +70,10 @@
                 <span class="energy-flash"></span>
                 <span class="energy-pulse"></span>
                 <span class="energy-comet"></span>
+                <!-- Reflejo de cristal: su desplazamiento lo fija tilt.js con la inclinación -->
+                <span class="glass-glare"><span class="glass-glare-sheen" id="glassGlareSheen"></span></span>
+                <!-- Eclipse: la luna cruza la esfera cada media hora -->
+                <span class="energy-eclipse"><span class="eclipse-shade"></span><span class="eclipse-moon"></span></span>
             </div>
             <div class="elements-flow" aria-hidden="true">
                 <span class="elements-swirl elements-swirl-glow"></span>
@@ -369,6 +373,8 @@
             <span>Lluvia automática</span>
         </button>
 
+        <p class="settings-note settings-heading" id="animationsHeading">Animaciones</p>
+
         <button type="button" class="ctrl-btn active-cyan" id="btnMinuteFlash" title="Destello de luz al cambiar el minuto (más grande en cada hora)" aria-pressed="true">
             <span>Destello por minuto</span>
         </button>
@@ -383,6 +389,22 @@
 
         <button type="button" class="ctrl-btn active-cyan" id="btnOrbitComet" title="Cometa que da una vuelta a la esfera cada minuto" aria-pressed="true">
             <span>Cometa orbital</span>
+        </button>
+
+        <button type="button" class="ctrl-btn active-cyan" id="btnGlassGlare" title="Reflejo de cristal que se mueve con la inclinación" aria-pressed="true">
+            <span>Reflejo de cristal</span>
+        </button>
+
+        <button type="button" class="ctrl-btn active-cyan" id="btnConstellationReveal" title="Las constelaciones se dibujan poco a poco" aria-pressed="true">
+            <span>Constelaciones animadas</span>
+        </button>
+
+        <button type="button" class="ctrl-btn active-cyan" id="btnEtherTide" title="Marea de partículas en espiral cada hora" aria-pressed="true">
+            <span>Marea de éter</span>
+        </button>
+
+        <button type="button" class="ctrl-btn active-cyan" id="btnEclipse" title="Eclipse: la luna cruza la esfera cada media hora" aria-pressed="true">
+            <span>Eclipse</span>
         </button>
 
         <button type="button" class="ctrl-btn" id="btnFullscreen" title="Pantalla completa" aria-pressed="false" aria-keyshortcuts="F">

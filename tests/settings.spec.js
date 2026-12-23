@@ -79,6 +79,13 @@ test('los toggles actualizan aria-pressed y mantienen etiquetas fijas', async ({
 });
 
 test('el panel de ajustes es un diálogo accesible con foco atrapado y cierre', async ({ page }) => {
+  // Sin lluvia automática: si el minuto cambiara durante la prueba, la constelación
+  // que dispara cada minuto se confundiría con un clic indebido en el backdrop.
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('reloj-preferencias-v1')) {
+      localStorage.setItem('reloj-preferencias-v1', JSON.stringify({ autoAsteroids: false }));
+    }
+  });
   const errors = await openClock(page);
   const btnSettings = page.locator('#btnSettings');
   const panel = page.locator('#settingsPanel');

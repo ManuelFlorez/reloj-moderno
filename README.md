@@ -111,7 +111,7 @@ Las herramientas de desarrollo (ESLint, html-validate, Playwright y axe-core) so
 - `js/canvas-scene.js`: partículas de éter, lluvia de asteroides y constelaciones zodiacales (`window.ClockScene`).
 - `js/assembly.js`: secuencia de auto-ensamblaje 3D (`window.ClockAssembly`).
 - `js/tilt.js`: inclinación 3D con ratón y táctil (`window.ClockTilt`).
-- `js/energy.js`: animaciones de energía (destello por minuto/hora, latido del segundero, ondas desde el centro y cometa orbital) solo con `transform`/`opacity` (`window.ClockEnergy`).
+- `js/energy.js`: animaciones con sus interruptores de Ajustes (destello por minuto/hora, latido del segundero, ondas desde el centro, cometa orbital, reflejo de cristal, marea de éter cada hora y eclipse cada media hora), solo con `transform`/`opacity` (`window.ClockEnergy`). Las constelaciones progresivas viven en `canvas-scene.js` y el movimiento del reflejo en `tilt.js`.
 - `js/settings.js`: panel de ajustes accesible (foco atrapado, Escape, clic fuera) y atajos de teclado (`window.ClockSettings`).
 - `js/app.js`: punto de composición y arranque: crea el estado compartido, conecta los módulos y mantiene el bucle del reloj, los controles, el restablecimiento y la sincronización de preferencias.
 - `manifest.webmanifest`: metadatos de la PWA e iconos instalables.
@@ -172,6 +172,7 @@ La suite E2E está dividida por área para localizar rápido qué funcionalidad 
 | `tests/digital-clock.spec.js` | Formato HH:MM:SS, `datetime` ISO, fecha local, alternancia 12/24 h y formatos de fecha configurables. |
 | `tests/settings.spec.js` | Fondo/blur de barra y panel, toggles con `aria-pressed`, diálogo con foco atrapado (incluidos los selectores), cierre, persistencia, restablecimiento con confirmación, sincronización entre pestañas y normalización de preferencias. |
 | `tests/themes.spec.js` | Cambio entre Cian, Oro y Esmeralda en caliente (SVG, materiales, canvas y `theme-color`), persistencia y compatibilidad con preferencias antiguas. |
+| `tests/energy.spec.js` / `tests/animations.spec.js` | Animaciones: latido, ondas, cometa, destello, reflejo de cristal, constelaciones progresivas, marea de éter y eclipse (con reloj simulado), interruptores, persistencia y movimiento reducido. |
 | `tests/elements-theme.spec.js` | Tema Cinco elementos: anillo giratorio, secuencia elemento a elemento y combinación final, flujo de color en canvas, retirada al cambiar de tema, persistencia y paleta estática con movimiento reducido. |
 | `tests/shortcuts.spec.js` | Atajos globales R, L, F y Espacio, modificadores, foco y panel abierto. |
 | `tests/constellations.spec.js` | Región `role=status` solo en disparos manuales, disparo automático por minuto y píxeles de canvas. |

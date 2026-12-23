@@ -566,6 +566,69 @@ body.lume-active .space-bg {
     display: block;
 }
 
+/* Reflejo de cristal: un destello diagonal sobre la esfera que se desplaza en sentido
+   contrario a la inclinación (tilt.js escribe su transform; no hay variables CSS). */
+.energy-fx > .glass-glare {
+    display: none;
+    left: 19.75%;
+    top: 19.75%;
+    width: 60.5%;
+    aspect-ratio: 1;
+    overflow: hidden;
+}
+
+.fx-glare > .glass-glare {
+    display: block;
+}
+
+.glass-glare-sheen {
+    position: absolute;
+    left: -50%;
+    top: -50%;
+    width: 200%;
+    height: 200%;
+    background:
+        radial-gradient(circle at 36% 30%, rgba(255, 255, 255, 0.13), transparent 30%),
+        linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.07) 46%, rgba(255, 255, 255, 0.2) 50%, rgba(255, 255, 255, 0.07) 54%, transparent 60%);
+    will-change: transform;
+}
+
+/* Eclipse: disco oscuro con borde de luz que cruza la esfera y la atenúa. */
+.energy-fx > .energy-eclipse {
+    left: 19.75%;
+    top: 19.75%;
+    width: 60.5%;
+    aspect-ratio: 1;
+    overflow: hidden;
+}
+
+.eclipse-shade {
+    position: absolute;
+    inset: 0;
+    background: #02030a;
+    opacity: 0;
+}
+
+.eclipse-moon {
+    position: absolute;
+    left: 22.5%;
+    top: 14%;
+    width: 55%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 30%, #1d2640, #070a14 62%, #02030a 100%);
+    box-shadow: 0 0 0 1.5px rgba(var(--accent-primary-rgb), 0.45), 0 0 28px rgba(var(--accent-primary-rgb), 0.45);
+    transform: translateX(-230%);
+    will-change: transform;
+}
+
+.settings-heading {
+    margin-top: 4px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
 .reduced-motion .energy-fx {
     display: none;
 }

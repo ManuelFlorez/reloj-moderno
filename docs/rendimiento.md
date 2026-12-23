@@ -167,6 +167,24 @@ Medición de la inclinación sostenida (tres ejecuciones, tema Cian, mismo entor
 
 El coste medido es de un ~5 % de FPS en la mediana, dentro del ruido de este tipo de medición, sin tareas largas.
 
+## Animaciones de costo medio (#60–#63)
+
+Se añadieron cuatro animaciones más, con interruptor en Ajustes:
+
+- **Reflejo de cristal (#60):** `tilt.js` escribe solo el `transform` del destello (no usa variables CSS), así que la inclinación no vuelve a invalidar estilos como ocurría antes de #42.
+- **Constelaciones progresivas (#61):** un bucle `requestAnimationFrame` propio redibuja el canvas pequeño (190×150) durante 1,8 s y se detiene solo; fuera de ese tiempo no hay trabajo.
+- **Marea de éter (#62):** durante 4,5 s cada hora se rota la posición de las partículas existentes alrededor del centro; no se crean partículas ni se reinicia el éter.
+- **Eclipse (#63):** dos capas (`transform` de la luna y `opacity` de la sombra) durante 12 s a las :30, sin `filter` ni `backdrop-filter`.
+
+Inclinación sostenida, tema Cian, tres ejecuciones por variante en el mismo entorno y sesión:
+
+| Variante | FPS (3 ejecuciones) | Mediana | p95 mediana (ms) |
+| --- | --- | --- | --- |
+| Sin las cuatro (`main`) | 28,2 / 27,8 / 32,7 | 28,2 | 50,0 |
+| Con las cuatro activas | 25,3 / 32,4 / 29,4 | 29,4 | 50,1 |
+
+No hay diferencia medible (la variación entre ejecuciones es mayor que la diferencia entre variantes). La medición cubre el estado estacionario: la marea y el eclipse solo ocurren cada hora y cada media hora y no entran en la ventana de 2,5 s del script, así que su coste se estudió con pruebas funcionales (`tests/animations.spec.js`) y no con `npm run perf`.
+
 ## Limitaciones
 
 - Las cifras son de Chromium headless con CPU limitada 4× en un equipo concreto; no sustituyen mediciones en GPU real, Safari/Firefox o dispositivos móviles físicos. Sirven para comparar variantes en el mismo entorno.

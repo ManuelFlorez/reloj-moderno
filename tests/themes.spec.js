@@ -102,15 +102,15 @@ test('el selector recorre los temas, actualiza SVG, materiales, canvas y persist
   await page.keyboard.press('Escape');
   await page.locator('#btnAsteroids').click();
   await expect(page.locator('#zodiacOverlay')).toHaveClass(/visible/);
-  const constellationGreen = await page.locator('#constellationCanvas').evaluate((canvas) => {
+  // La constelación se dibuja poco a poco: se espera a que aparezcan píxeles verdes.
+  await expect.poll(() => page.locator('#constellationCanvas').evaluate((canvas) => {
     const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
     let green = 0;
     for (let i = 0; i < data.length; i += 4) {
       if (data[i + 3] >= 40 && data[i + 1] > data[i + 2] + 20) green += 1;
     }
     return green;
-  });
-  expect(constellationGreen).toBeGreaterThan(0);
+  })).toBeGreaterThan(0);
 
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('reloj-preferencias-v1')).theme)).toBe('esmeralda');
 

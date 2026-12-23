@@ -232,3 +232,34 @@ test('getClockTickEvents detecta cambios de segundo, minuto y hora y no dispara 
   const nextDay = new Date(2026, 0, 6, 10, 5, 7);
   assert.deepEqual({ ...core.getClockTickEvents(at(10, 5, 7), nextDay) }, { second: true, minute: true, hour: true });
 });
+
+test('getConstellationReveal dibuja las líneas una tras otra y enciende las estrellas al llegar', () => {
+  const sign = core.ZODIAC_CONSTELLATIONS[0]; // Aries: 4 estrellas y 3 líneas
+  const none = core.getConstellationReveal(sign, 0);
+  assert.deepEqual([...none.segments], [0, 0, 0]);
+  assert.deepEqual([...none.stars], [0, 0, 0, 0]);
+
+  const half = core.getConstellationReveal(sign, 0.5); // 1,5 líneas
+  assert.deepEqual([...half.segments], [1, 0.5, 0]);
+  assert.equal(half.stars[0], 1);
+  assert.equal(half.stars[1], 1);
+  assert.equal(half.stars[2], 0.5);
+  assert.equal(half.stars[3], 0);
+
+  const full = core.getConstellationReveal(sign, 1);
+  assert.deepEqual([...full.segments], [1, 1, 1]);
+  assert.deepEqual([...full.stars], [1, 1, 1, 1]);
+  // Fuera de rango se acota.
+  assert.deepEqual([...core.getConstellationReveal(sign, 5).segments], [1, 1, 1]);
+  assert.deepEqual([...core.getConstellationReveal(sign, -1).segments], [0, 0, 0]);
+});
+
+test('getTideStrength sube y baja suavemente y es cero fuera de la ventana', () => {
+  assert.equal(core.getTideStrength(-10, 4000), 0);
+  assert.equal(core.getTideStrength(0, 4000), 0);
+  assert.equal(core.getTideStrength(4000, 4000), 0);
+  assert.equal(core.getTideStrength(9000, 4000), 0);
+  assert.equal(core.getTideStrength(2000, 4000), 1);
+  assert.ok(core.getTideStrength(1000, 4000) > 0 && core.getTideStrength(1000, 4000) < 1);
+  assert.ok(Math.abs(core.getTideStrength(1000, 4000) - core.getTideStrength(3000, 4000)) < 1e-9);
+});
