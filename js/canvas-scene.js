@@ -60,9 +60,9 @@
             constellationProgress = 1;
         }
 
-        function startConstellationReveal(sign) {
+        function startConstellationReveal(sign, force = false) {
             stopConstellationReveal();
-            if (!state.constellationReveal || prefersReducedMotion.matches) {
+            if ((!state.constellationReveal && !force) || prefersReducedMotion.matches) {
                 drawConstellation(sign);
                 return;
             }
@@ -274,8 +274,10 @@
         const TIDE_PULL_PER_SECOND = 0.16;
         let tideStartedAt = null;
 
-        function triggerEtherTide() {
-            if (prefersReducedMotion.matches || !state.etherActive || !state.etherTide) return;
+        // options.force: lanza la marea aunque el interruptor esté apagado (vista previa).
+        function triggerEtherTide(options = {}) {
+            if (prefersReducedMotion.matches || !state.etherActive) return;
+            if (!state.etherTide && !options.force) return;
             tideStartedAt = performance.now();
             etherCanvas.dataset.tide = 'active';
             requestUpdate();
@@ -366,14 +368,16 @@
             asteroidSpawnTimers.push(timer);
         }
 
-        function triggerAsteroidShower(manual = false) {
+        // options.forceReveal: muestra la aparición progresiva aunque el interruptor
+        // esté apagado (vista previa con atajo de teclado).
+        function triggerAsteroidShower(manual = false, options = {}) {
             // Evitar oleadas solapadas: cancelar los envíos pendientes de la anterior
             clearAsteroidSpawnTimers();
 
             // Rotar secuencialmente a la siguiente constelación zodiacal
             zodiacIdx = Core.nextConstellationIndex(zodiacIdx);
             const sign = Core.ZODIAC_CONSTELLATIONS[zodiacIdx];
-            startConstellationReveal(sign);
+            startConstellationReveal(sign, Boolean(options.forceReveal));
             zodiacOverlay.classList.add('visible');
 
             // Anunciar a lectores de pantalla solo cuando el usuario lo pide;

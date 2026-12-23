@@ -100,6 +100,12 @@
                 actions.toggle3D();
                 return;
             }
+            // Teclas 1–9: vista previa de cada animación (js/energy.js).
+            if (/^[1-9]$/.test(event.key) && !event.shiftKey && actions.previewAnimation) {
+                event.preventDefault();
+                actions.previewAnimation(Number(event.key));
+                return;
+            }
             const key = event.key.toLowerCase();
             if (key === 'r') {
                 event.preventDefault();
