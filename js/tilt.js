@@ -6,8 +6,11 @@
     const MAX_TILT_DEGREES = 15;
     const TILT_RESET_DURATION_MS = 600;
 
+    const Core = root.ClockCore;
+
     // isEnabled: ¿está activa la inclinación 3D? isAssembling: ¿corre el ensamblaje?
-    function create({ isEnabled, isAssembling }) {
+    // onTap: se llama tras un toque corto sobre el escenario (despliegue de capas).
+    function create({ isEnabled, isAssembling, onTap }) {
         let tiltResetTimer = null;
         // Parallax 3D interactivo con mouse / touch (pointer events + rAF)
         const stage = document.getElementById('stage');
@@ -85,6 +88,21 @@
         stage.addEventListener('pointerleave', e => {
             if (e.pointerType === 'mouse') resetTilt(true);
         }, { passive: true });
+        // Un toque (o clic) corto y sin desplazamiento no es una inclinación: avisa a onTap.
+        let tapStart = null;
+        stage.addEventListener('pointerdown', e => {
+            const primaryButton = e.pointerType !== 'mouse' || e.button === 0;
+            tapStart = e.isPrimary && primaryButton
+                ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() }
+                : null;
+        }, { passive: true });
+        stage.addEventListener('pointerup', e => {
+            const start = tapStart;
+            tapStart = null;
+            if (!start || start.id !== e.pointerId || !onTap) return;
+            if (Core.isTapGesture(e.clientX - start.x, e.clientY - start.y, performance.now() - start.at)) onTap();
+        }, { passive: true });
+        stage.addEventListener('pointercancel', () => { tapStart = null; }, { passive: true });
         window.addEventListener('pointerup', e => {
             if (e.pointerType !== 'mouse') resetTilt(true);
         }, { passive: true });

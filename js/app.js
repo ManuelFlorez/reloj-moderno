@@ -10,12 +10,14 @@
     const Preferences = window.ClockPreferences;
     const Theme = window.ClockTheme;
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    // En dispositivos táctiles los efectos más costosos parten apagados.
+    const compactDevice = window.matchMedia('(pointer: coarse)');
     document.documentElement.classList.toggle('reduced-motion', prefersReducedMotion.matches);
 
     // Preferencias persistidas (js/preferences.js); si localStorage no está disponible
     // se usan los valores por defecto.
     const storedPreferences = Preferences.readPreferences();
-    const initialToggles = Preferences.resolveToggles(storedPreferences, prefersReducedMotion.matches);
+    const initialToggles = Preferences.resolveToggles(storedPreferences, prefersReducedMotion.matches, compactDevice.matches);
 
     // Estado compartido y mutable: los módulos lo reciben por referencia y lo leen al vuelo.
     const state = {
@@ -24,14 +26,7 @@
         sweepMode: initialToggles.sweepMode,
         lumeActive: initialToggles.lumeActive,
         autoAsteroids: initialToggles.autoAsteroids,
-        minuteFlash: initialToggles.minuteFlash,
-        secondPulse: initialToggles.secondPulse,
-        centerWaves: initialToggles.centerWaves,
-        orbitComet: initialToggles.orbitComet,
-        glassGlare: initialToggles.glassGlare,
-        constellationReveal: initialToggles.constellationReveal,
-        etherTide: initialToggles.etherTide,
-        eclipse: initialToggles.eclipse,
+        ...Object.fromEntries(Preferences.EFFECT_KEYS.map(key => [key, initialToggles[key]])),
         hourFormat: storedPreferences.hourFormat,
         dateFormat: storedPreferences.dateFormat,
         theme: storedPreferences.theme
@@ -57,6 +52,7 @@
         state,
         prefersReducedMotion,
         scene,
+        assembly,
         onChange: () => {
             syncControls();
             savePreferences();
@@ -64,7 +60,8 @@
     });
     const tilt = window.ClockTilt.create({
         isEnabled: () => state.is3DActive,
-        isAssembling: assembly.isAssembling
+        isAssembling: assembly.isAssembling,
+        onTap: energy.handleTap
     });
     const ClockSettings = window.ClockSettings;
     let dial = { gears: [] };
@@ -174,7 +171,7 @@
         const minuteKey = `${hours}:${min}`;
         if (!prefersReducedMotion.matches && state.autoAsteroids && sec === 0 && minuteKey !== lastTriggeredMinuteKey) {
             lastTriggeredMinuteKey = minuteKey;
-            scene.triggerShower(false);
+            scene.triggerShower(false, { hourly: min === 0 });
         }
 
         if (!prefersReducedMotion.matches) {
@@ -365,7 +362,7 @@
     // (se usa al restablecer y al sincronizar cambios hechos en otra pestaña).
     function applyPreferences(preferences) {
         const reduced = prefersReducedMotion.matches;
-        const toggles = Preferences.resolveToggles(preferences, reduced);
+        const toggles = Preferences.resolveToggles(preferences, reduced, compactDevice.matches);
         state.is3DActive = toggles.is3DActive;
         state.etherActive = toggles.etherActive;
         state.sweepMode = toggles.sweepMode;
@@ -509,7 +506,7 @@
 
         // Se respetan las preferencias guardadas; si no existen, los toggles
         // parten desactivados en movimiento reducido y activados en modo normal.
-        const toggles = Preferences.resolveToggles(Preferences.readPreferences(), reduced);
+        const toggles = Preferences.resolveToggles(Preferences.readPreferences(), reduced, compactDevice.matches);
         state.is3DActive = toggles.is3DActive;
         state.etherActive = toggles.etherActive;
         state.sweepMode = toggles.sweepMode;

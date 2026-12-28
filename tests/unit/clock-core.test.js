@@ -263,3 +263,80 @@ test('getTideStrength sube y baja suavemente y es cero fuera de la ventana', () 
   assert.ok(core.getTideStrength(1000, 4000) > 0 && core.getTideStrength(1000, 4000) < 1);
   assert.ok(Math.abs(core.getTideStrength(1000, 4000) - core.getTideStrength(3000, 4000)) < 1e-9);
 });
+
+test('isTapGesture solo acepta toques cortos y casi sin desplazamiento', () => {
+  assert.equal(core.isTapGesture(0, 0, 120), true);
+  assert.equal(core.isTapGesture(6, -6, 300), true);
+  assert.equal(core.isTapGesture(core.TAP_MAX_MOVE_PX, 0, core.TAP_MAX_MS), true);
+  assert.equal(core.isTapGesture(core.TAP_MAX_MOVE_PX + 1, 0, 100), false);
+  assert.equal(core.isTapGesture(0, 0, core.TAP_MAX_MS + 1), false);
+  assert.equal(core.isTapGesture(0, 0, -5), false);
+});
+
+test('getStormPlan escala con el área de la ventana y respeta mínimo y máximo', () => {
+  const phone = core.getStormPlan(390 * 844);
+  const laptop = core.getStormPlan(1280 * 720);
+  const desktop = core.getStormPlan(2560 * 1440);
+  assert.equal(phone.count, 18);
+  assert.ok(laptop.count > phone.count && laptop.count < desktop.count);
+  assert.equal(desktop.count, 44);
+  assert.equal(phone.windowMs, core.STORM_WINDOW_MS);
+  for (const invalid of [0, -10, NaN, undefined, Infinity * 0]) {
+    assert.equal(core.getStormPlan(invalid).count, 18, String(invalid));
+  }
+  assert.ok(core.MAX_ACTIVE_ASTEROIDS < desktop.count);
+});
+
+test('getStormSpawnDelays reparte los asteroides de forma creciente dentro de la ventana', () => {
+  for (const random of [() => 0, () => 0.5, () => 0.999]) {
+    const delays = core.getStormSpawnDelays(30, 4000, random);
+    assert.equal(delays.length, 30);
+    assert.deepEqual([...delays], [...delays].sort((a, b) => a - b));
+    assert.ok(delays[0] >= 0);
+    assert.ok(delays[delays.length - 1] < 4000);
+  }
+  assert.deepEqual([...core.getStormSpawnDelays(0, 4000)], []);
+  assert.deepEqual([...core.getStormSpawnDelays(5, 4000, () => 0.5)], [320, 1120, 1920, 2720, 3520]);
+});
+
+test('getDebrisSpawnChance conserva la calidad con pocos asteroides y la reduce con carga', () => {
+  const base = { asteroids: 6, debris: 0, frameSeconds: 0.016 };
+  assert.equal(core.getDebrisSpawnChance(base), 0.45);
+  assert.equal(core.getDebrisSpawnChance({ ...base, asteroids: 14 }), 0.45);
+  const crowded = core.getDebrisSpawnChance({ ...base, asteroids: 24 });
+  assert.ok(crowded < 0.45 && crowded > 0);
+  // El total de restos por frame no crece al sumar asteroides por encima del umbral.
+  assert.ok(Math.abs(crowded * 24 - 0.45 * 14) < 1e-9);
+  assert.ok(core.getDebrisSpawnChance({ ...base, debris: core.MAX_DEBRIS / 2 }) < 0.45);
+  assert.equal(core.getDebrisSpawnChance({ ...base, debris: core.MAX_DEBRIS }), 0);
+  assert.equal(core.getDebrisSpawnChance({ ...base, debris: core.MAX_DEBRIS * 3 }), 0);
+  assert.equal(core.getDebrisSpawnChance({ ...base, frameSeconds: 0.06 }), 0.225);
+});
+
+test('getShockwaveRadius crece con el progreso y el anillo llega a las esquinas', () => {
+  const radius = progress => core.getShockwaveRadius(progress, 1920, 1080);
+  assert.ok(radius(0) > 0 && radius(0) < 30);
+  assert.ok(radius(0.25) < radius(0.5) && radius(0.5) < radius(1));
+  assert.equal(radius(-1), radius(0));
+  assert.equal(radius(7), radius(1));
+  for (const [width, height] of [[1920, 1080], [390, 844], [844, 390], [1024, 1024], [3440, 1440]]) {
+    const halfDiagonal = Math.hypot(width, height) / 2;
+    assert.ok(core.getShockwaveRadius(1, width, height) > halfDiagonal, `${width}x${height}`);
+  }
+  assert.equal(core.getShockwaveRadius(0.5, 800, 600), core.getShockwaveRadius(0.5, 600, 800));
+});
+
+test('getShockwaveImpulse empuja justo en el frente, un poco detrás y nada fuera de la banda', () => {
+  const band = core.SHOCKWAVE_BAND_PX;
+  const impulse = (distance, progress = 0) => core.getShockwaveImpulse(distance, 500, band, progress);
+  assert.equal(impulse(500), 1);
+  assert.ok(impulse(500 - band / 2) > 0 && impulse(500 - band / 2) < 1);
+  assert.equal(impulse(500 - band - 1), 0);
+  assert.equal(impulse(500 - band), 0);
+  assert.ok(impulse(500 + band * 0.1) > 0);
+  assert.equal(impulse(500 + band * 0.25 + 1), 0);
+  assert.equal(impulse(100), 0);
+  assert.equal(impulse(2000), 0);
+  assert.ok(impulse(500, 0.5) < impulse(500, 0));
+  assert.equal(impulse(500, 1), 0);
+});

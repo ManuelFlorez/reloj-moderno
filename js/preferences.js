@@ -8,17 +8,22 @@
     const STORAGE_KEY = 'reloj-preferencias-v1';
     // Animaciones (js/energy.js y canvas-scene.js): destello por minuto, latido del
     // segundero, ondas desde el centro, cometa orbital, reflejo de cristal, aparición
-    // progresiva de constelaciones, marea de éter cada hora y eclipse cada media hora.
-    // Parten activas salvo con movimiento reducido.
+    // progresiva de constelaciones, marea de éter cada hora, eclipse cada media hora,
+    // despliegue de capas al tocar, tormenta de asteroides y onda expansiva cada hora.
+    // Parten activas salvo con movimiento reducido; la onda expansiva (la más costosa)
+    // parte apagada en dispositivos táctiles.
     const EFFECT_KEYS = Object.freeze([
         'minuteFlash', 'secondPulse', 'centerWaves', 'orbitComet',
-        'glassGlare', 'constellationReveal', 'etherTide', 'eclipse'
+        'glassGlare', 'constellationReveal', 'etherTide', 'eclipse',
+        'layerUnfold', 'asteroidStorm', 'shockwave'
     ]);
+    const OFF_ON_COMPACT_KEYS = Object.freeze(['shockwave']);
     const BOOLEAN_KEYS = Object.freeze(['is3DActive', 'etherActive', 'sweepMode', 'lumeActive', 'autoAsteroids', ...EFFECT_KEYS]);
 
     // Valores por defecto de los toggles: los efectos parten activos salvo con
-    // movimiento reducido, y el lume parte siempre apagado.
-    function getDefaultToggles(reducedMotion = false) {
+    // movimiento reducido (y los más costosos, también salvo en táctil), y el lume
+    // parte siempre apagado.
+    function getDefaultToggles(reducedMotion = false, compactDevice = false) {
         const toggles = {
             is3DActive: !reducedMotion,
             etherActive: !reducedMotion,
@@ -26,7 +31,9 @@
             lumeActive: false,
             autoAsteroids: !reducedMotion
         };
-        for (const key of EFFECT_KEYS) toggles[key] = !reducedMotion;
+        for (const key of EFFECT_KEYS) {
+            toggles[key] = !reducedMotion && !(compactDevice && OFF_ON_COMPACT_KEYS.includes(key));
+        }
         return toggles;
     }
 
@@ -58,8 +65,8 @@
     }
 
     // Combina las preferencias guardadas con los valores por defecto de los toggles.
-    function resolveToggles(preferences, reducedMotion = false) {
-        const toggles = getDefaultToggles(reducedMotion);
+    function resolveToggles(preferences, reducedMotion = false, compactDevice = false) {
+        const toggles = getDefaultToggles(reducedMotion, compactDevice);
         for (const key of BOOLEAN_KEYS) {
             if (preferences && typeof preferences[key] === 'boolean') toggles[key] = preferences[key];
         }

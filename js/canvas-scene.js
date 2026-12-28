@@ -213,6 +213,7 @@
             asteroids = [];
             debris = [];
             aCtx.clearRect(0, 0, canvasWidth, canvasHeight);
+            setAsteroidResolution(1);
             if (showerHideTimer !== null) clearTimeout(showerHideTimer);
             showerHideTimer = null;
             if (constellationAnnounceTimer !== null) {
@@ -221,8 +222,31 @@
             }
             constellationStatus.textContent = '';
             stopConstellationReveal();
+            stopShockwave();
             zodiacOverlay.classList.remove('visible');
             document.getElementById('btnAsteroids').classList.remove('active-cyan');
+        }
+
+        // Resolución del canvas de asteroides: 1 normalmente; 0.5 durante una tormenta en
+        // pantallas grandes (#65). El coste de una tormenta es sobre todo rellenar y
+        // recomponer el canvas a pantalla completa; con la mitad de resolución por eje
+        // son 4 veces menos píxeles, y las estelas, que son difusas, casi no lo notan.
+        const STORM_HALF_RES_MIN_PIXELS = 900000;
+        let asteroidResolution = 1;
+
+        function sizeAsteroidCanvas() {
+            const scale = canvasDpr * asteroidResolution;
+            asteroidCanvas.width = Math.round(canvasWidth * scale);
+            asteroidCanvas.height = Math.round(canvasHeight * scale);
+            aCtx.setTransform(scale, 0, 0, scale, 0, 0);
+        }
+
+        // Cambiar el tamaño vacía el canvas: solo se llama sin partículas o al empezar.
+        function setAsteroidResolution(resolution) {
+            if (resolution === asteroidResolution) return;
+            asteroidResolution = resolution;
+            sizeAsteroidCanvas();
+            asteroidCanvasDirty = false;
         }
 
         function resizeCanvas() {
@@ -235,11 +259,9 @@
             canvasHeight = height;
             canvasDpr = dpr;
 
-            [asteroidCanvas, etherCanvas].forEach(canvas => {
-                canvas.width = Math.round(width * dpr);
-                canvas.height = Math.round(height * dpr);
-            });
-            aCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            etherCanvas.width = Math.round(width * dpr);
+            etherCanvas.height = Math.round(height * dpr);
+            sizeAsteroidCanvas();
             eCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
             configureConstellationCanvas();
             if (etherMotes.length > 0) initEtherMotes();
@@ -260,6 +282,9 @@
                     r: 0.9 + Math.random() * 1.9,
                     vx: (Math.random() - 0.5) * 12,
                     vy: -5 - Math.random() * 11,
+                    // Velocidad extra que deja la onda expansiva (#66); decae sola.
+                    ix: 0,
+                    iy: 0,
                     alpha: alpha.toFixed(2),
                     fillStyle: `rgba(${colors[i % colors.length]}, ${alpha.toFixed(2)})`
                 });
@@ -294,6 +319,76 @@
             return Core.getTideStrength(elapsed, TIDE_DURATION_MS);
         }
 
+        // Onda expansiva (#66): un anillo gigante de CSS (`#shockwave`, solo transform y
+        // opacity en el compositor) cruza la pantalla y empuja hacia fuera las partículas
+        // del éter que va alcanzando. El radio del empuje sale del progreso real de la
+        // animación (getComputedTiming), así que anillo y partículas no se desfasan. El
+        // anillo solo existe (display: block) mientras dura la onda.
+        const shockwaveEl = document.getElementById('shockwave');
+        const SHOCK_DECAY_PER_SECOND = 1.8;
+        const SHOCK_ACCELERATION = 5200;
+        const SHOCK_MAX_SPEED = 420;
+        let shockwaveAnimation = null;
+
+        function stopShockwave() {
+            if (shockwaveAnimation) shockwaveAnimation.cancel();
+            shockwaveAnimation = null;
+            if (shockwaveEl) shockwaveEl.classList.remove('active');
+            etherMotes.forEach(m => { m.ix = 0; m.iy = 0; });
+        }
+
+        // options.force: lanza la onda aunque el interruptor esté apagado (vista previa).
+        function triggerShockwave(options = {}) {
+            if (!shockwaveEl || prefersReducedMotion.matches) return false;
+            if (!state.shockwave && !options.force) return false;
+            const ring = shockwaveEl.firstElementChild;
+            if (typeof ring.animate !== 'function') return false;
+            if (shockwaveAnimation) shockwaveAnimation.cancel();
+            shockwaveEl.classList.add('active');
+            shockwaveAnimation = ring.animate([
+                { transform: `scale(${Core.SHOCKWAVE_SCALE_FROM})`, opacity: 0.95 },
+                { opacity: 0.7, offset: 0.45 },
+                { transform: `scale(${Core.SHOCKWAVE_SCALE_TO})`, opacity: 0 }
+            ], {
+                duration: Core.SHOCKWAVE_DURATION_MS,
+                easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)'
+            });
+            const animation = shockwaveAnimation;
+            animation.onfinish = animation.oncancel = () => {
+                if (shockwaveAnimation !== animation) return;
+                shockwaveAnimation = null;
+                shockwaveEl.classList.remove('active');
+            };
+            requestUpdate();
+            return true;
+        }
+
+        // Radio y progreso del frente en este instante, o null si no hay onda.
+        function shockState() {
+            if (!shockwaveAnimation) return null;
+            const timing = shockwaveAnimation.effect.getComputedTiming();
+            if (typeof timing.progress !== 'number' || shockwaveAnimation.playState !== 'running') return null;
+            return {
+                progress: timing.progress,
+                radius: Core.getShockwaveRadius(timing.progress, canvasWidth, canvasHeight)
+            };
+        }
+
+        function pushMote(m, shock, centerX, centerY, dt) {
+            const dx = m.x - centerX;
+            const dy = m.y - centerY;
+            const distance = Math.hypot(dx, dy) || 1;
+            const weight = Core.getShockwaveImpulse(distance, shock.radius, Core.SHOCKWAVE_BAND_PX, shock.progress);
+            if (weight === 0) return;
+            m.ix += (dx / distance) * SHOCK_ACCELERATION * weight * dt;
+            m.iy += (dy / distance) * SHOCK_ACCELERATION * weight * dt;
+            const speed = Math.hypot(m.ix, m.iy);
+            if (speed > SHOCK_MAX_SPEED) {
+                m.ix *= SHOCK_MAX_SPEED / speed;
+                m.iy *= SHOCK_MAX_SPEED / speed;
+            }
+        }
+
         function updateEther(dt) {
             if (!state.etherActive) return;
             eCtx.clearRect(0, 0, canvasWidth, canvasHeight);
@@ -301,14 +396,22 @@
             const tide = tideStrength();
             const centerX = canvasWidth / 2;
             const centerY = canvasHeight / 2;
+            const shock = shockState();
             const swirl = TIDE_MAX_RADIANS_PER_SECOND * tide * dt;
             const pull = 1 - TIDE_PULL_PER_SECOND * tide * dt;
             const cosSwirl = Math.cos(swirl);
             const sinSwirl = Math.sin(swirl);
 
+            const shockDecay = Math.exp(-SHOCK_DECAY_PER_SECOND * dt);
+
             etherMotes.forEach(m => {
-                m.x += m.vx * dt;
-                m.y += m.vy * dt;
+                if (shock) pushMote(m, shock, centerX, centerY, dt);
+                m.x += (m.vx + m.ix) * dt;
+                m.y += (m.vy + m.iy) * dt;
+                if (m.ix !== 0 || m.iy !== 0) {
+                    m.ix = Math.abs(m.ix) < 0.5 ? 0 : m.ix * shockDecay;
+                    m.iy = Math.abs(m.iy) < 0.5 ? 0 : m.iy * shockDecay;
+                }
                 if (tide > 0) {
                     const dx = (m.x - centerX) * pull;
                     const dy = (m.y - centerY) * pull;
@@ -333,6 +436,8 @@
         function spawnAsteroid(delayMs) {
             const timer = setTimeout(() => {
                 asteroidSpawnTimers = asteroidSpawnTimers.filter(spawnTimer => spawnTimer !== timer);
+                // Tope de asteroides a la vez: en una tormenta evita que el coste se dispare.
+                if (asteroids.length >= Core.MAX_ACTIVE_ASTEROIDS) return;
                 const w = canvasWidth;
                 const h = canvasHeight;
                 const fromTop = Math.random() < 0.65;
@@ -370,6 +475,8 @@
 
         // options.forceReveal: muestra la aparición progresiva aunque el interruptor
         // esté apagado (vista previa con atajo de teclado).
+        // options.hourly: es la lluvia automática de una hora en punto; si la tormenta
+        // está activada, esa lluvia es una tormenta (#65). options.storm la fuerza.
         function triggerAsteroidShower(manual = false, options = {}) {
             // Evitar oleadas solapadas: cancelar los envíos pendientes de la anterior
             clearAsteroidSpawnTimers();
@@ -389,10 +496,19 @@
 
             // Con movimiento reducido se muestra la constelación sin lanzar asteroides
             if (!prefersReducedMotion.matches) {
-                // Generar oleada de asteroides distribuida en ~5.2s (total en pantalla ~7s)
-                const count = 12 + Math.floor(Math.random() * 5);
-                for (let i = 0; i < count; i++) {
-                    spawnAsteroid(i * (260 + Math.random() * 200));
+                if (options.storm || (options.hourly && state.asteroidStorm)) {
+                    // Tormenta: más asteroides en menos tiempo, según el tamaño de la ventana.
+                    const plan = Core.getStormPlan(canvasWidth * canvasHeight);
+                    if (canvasWidth * canvasHeight * canvasDpr * canvasDpr >= STORM_HALF_RES_MIN_PIXELS) {
+                        setAsteroidResolution(0.5);
+                    }
+                    Core.getStormSpawnDelays(plan.count, plan.windowMs).forEach(spawnAsteroid);
+                } else {
+                    // Generar oleada de asteroides distribuida en ~5.2s (total en pantalla ~7s)
+                    const count = 12 + Math.floor(Math.random() * 5);
+                    for (let i = 0; i < count; i++) {
+                        spawnAsteroid(i * (260 + Math.random() * 200));
+                    }
                 }
             }
 
@@ -410,10 +526,18 @@
 
         function updateAsteroids(dt) {
             const hasParticlesNow = asteroids.length > 0 || debris.length > 0;
+            if (!hasParticlesNow && asteroidResolution !== 1 && asteroidSpawnTimers.length === 0) {
+                setAsteroidResolution(1);
+            }
             if (!hasParticlesNow && !asteroidCanvasDirty) return;
             aCtx.clearRect(0, 0, canvasWidth, canvasHeight);
             asteroidCanvasDirty = hasParticlesNow;
             if (!hasParticlesNow) return;
+
+            // Con muchos asteroides (tormenta) o frames lentos se sueltan menos restos.
+            const debrisChance = Core.getDebrisSpawnChance({
+                asteroids: asteroids.length, debris: debris.length, frameSeconds: dt
+            });
 
             for (let i = asteroids.length - 1; i >= 0; i--) {
                 const a = asteroids[i];
@@ -421,7 +545,7 @@
                 a.y += a.vy * dt;
                 a.rotation += a.rotSpeed * dt;
 
-                if (Math.random() < 0.45) {
+                if (Math.random() < debrisChance) {
                     debris.push({
                         x: a.x + (Math.random() - 0.5) * a.size * 1.4,
                         y: a.y + (Math.random() - 0.5) * a.size * 1.4,
@@ -473,7 +597,9 @@
                 aCtx.restore();
 
                 if (tailX > canvasWidth + 60 || tailY > canvasHeight + 60) {
-                    asteroids.splice(i, 1);
+                    // Quitar el último en su lugar evita desplazar el resto del arreglo.
+                    asteroids[i] = asteroids[asteroids.length - 1];
+                    asteroids.pop();
                 }
             }
 
@@ -484,7 +610,11 @@
                     p.x += p.vx * dt;
                     p.y += p.vy * dt;
                     p.life -= dt;
-                    if (p.life <= 0) { debris.splice(i, 1); continue; }
+                    if (p.life <= 0) {
+                        debris[i] = debris[debris.length - 1];
+                        debris.pop();
+                        continue;
+                    }
                     aCtx.globalAlpha = Math.max(0, p.life / p.maxLife);
                     aCtx.beginPath();
                     aCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
@@ -506,6 +636,16 @@
 
         function hasParticles() {
             return asteroids.length > 0 || debris.length > 0;
+        }
+
+        // Carga actual (para pruebas y mediciones): asteroides, restos y partículas del
+        // éter que la onda expansiva está empujando.
+        function getStats() {
+            return {
+                asteroids: asteroids.length,
+                debris: debris.length,
+                pushedMotes: etherMotes.filter(m => m.ix !== 0 || m.iy !== 0).length
+            };
         }
 
         // Cambio de tema: regenera sprites y partículas con la paleta nueva.
@@ -535,8 +675,10 @@
             updateAsteroids,
             triggerShower: triggerAsteroidShower,
             triggerEtherTide,
+            triggerShockwave,
             stopShower: stopAsteroidShower,
             hasParticles,
+            getStats,
             refreshTheme
         });
     }

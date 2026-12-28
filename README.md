@@ -10,7 +10,7 @@ Una experiencia visual interactiva de reloj con una estética futurista, mecáni
 - Esfera SVG compuesta por capas con profundidad 3D, engranajes, volante, índices, tornillos y fase lunar.
 - Inclinación interactiva con mouse y pantalla táctil, limitada al escenario del reloj.
 - Animación de ensamblaje del reloj, reproducible desde los controles o con el atajo `R`.
-- Atajos globales de teclado para reconstruir, Lume, pantalla completa e inclinación 3D, y teclas `1`–`9` para ver cada animación al instante.
+- Atajos globales de teclado para reconstruir, Lume, pantalla completa e inclinación 3D, teclas `1`–`9` y `D`, `T`, `O` para ver cada animación al instante.
 - Cuatro paletas de tema (Cian por defecto, Oro, Esmeralda y Cinco elementos), aplicables en caliente sin recargar también en los canvas; los materiales metálicos del SVG acompañan al tema. **Cinco elementos** recorre los colores de Wu Xing uno por uno (madera, fuego, tierra, metal y agua, 4 s cada uno) y termina con la combinación de los cinco (10 s), en un ciclo de 30 s, con un anillo giratorio y un remolino neón de arcos de colores que se agrandan y se achican alrededor de la caja (tocan el borde en el mínimo y se separan de la esfera en el máximo) y el color de las partículas, y queda en una paleta estática con movimiento reducido.
 - Modo Lume, partículas de éter y lluvia de asteroides con constelaciones zodiacales.
 - Panel de ajustes plegable y accesible para los controles secundarios.
@@ -100,6 +100,9 @@ Los atajos globales se ignoran si el panel de ajustes está abierto, si el foco 
 | `7` | Vista previa: constelación que se dibuja poco a poco (con lluvia de asteroides). |
 | `8` | Vista previa: marea de éter en espiral (requiere partículas de éter activas). |
 | `9` | Vista previa: eclipse (12 s). |
+| `D` | Vista previa: despliegue de capas en cascada (también se activa tocando el reloj). |
+| `T` | Vista previa: tormenta de asteroides. |
+| `O` | Vista previa: onda expansiva. |
 
 Las teclas `1`–`9` lanzan la animación una vez aunque su interruptor de Ajustes esté apagado y sin cambiar las preferencias; con movimiento reducido no hacen nada y lo avisan en una región `role="status"`.
 
@@ -122,7 +125,7 @@ Las herramientas de desarrollo (ESLint, html-validate, Playwright y axe-core) so
 - `js/canvas-scene.js`: partículas de éter, lluvia de asteroides y constelaciones zodiacales (`window.ClockScene`).
 - `js/assembly.js`: secuencia de auto-ensamblaje 3D (`window.ClockAssembly`).
 - `js/tilt.js`: inclinación 3D con ratón y táctil (`window.ClockTilt`).
-- `js/energy.js`: animaciones con sus interruptores de Ajustes (destello por minuto/hora, latido del segundero, ondas desde el centro, cometa orbital, reflejo de cristal, marea de éter cada hora y eclipse cada media hora), solo con `transform`/`opacity` (`window.ClockEnergy`). Las constelaciones progresivas viven en `canvas-scene.js` y el movimiento del reflejo en `tilt.js`.
+- `js/energy.js`: animaciones con sus interruptores de Ajustes (destello por minuto/hora, latido del segundero, ondas desde el centro, cometa orbital, reflejo de cristal, marea de éter cada hora, eclipse cada media hora, despliegue de capas al tocar, tormenta de asteroides y onda expansiva cada hora), solo con `transform`/`opacity` (`window.ClockEnergy`). Las constelaciones progresivas viven en `canvas-scene.js` y el movimiento del reflejo en `tilt.js`.
 - `js/settings.js`: panel de ajustes accesible (foco atrapado, Escape, clic fuera) y atajos de teclado (`window.ClockSettings`).
 - `js/app.js`: punto de composición y arranque: crea el estado compartido, conecta los módulos y mantiene el bucle del reloj, los controles, el restablecimiento y la sincronización de preferencias.
 - `manifest.webmanifest`: metadatos de la PWA e iconos instalables.
@@ -170,7 +173,7 @@ npm run test:e2e:webkit
 | `npm run test:e2e:webkit` | Ejecuta solo el smoke test en WebKit. |
 | `npm run test:a11y` | Ejecuta solo la auditoría de accesibilidad con `axe-core` en Chromium. |
 | `npm run og-image` | Regenera `og-image.png` (1200×630) capturando el reloj con Playwright. |
-| `npm run perf` | Mide FPS, frame p95 y tareas largas en ensamblaje e inclinación con CPU limitada 4×. Admite `--json <archivo>` y `--file <copia.html>` para comparar variantes. |
+| `npm run perf` | Mide FPS, frame p95 y tareas largas en ensamblaje e inclinación con CPU limitada 4×. Admite `--json <archivo>`, `--file <copia.html>`, `--scenario <idle|rebuild|unfold|shower|storm|shockwave|hour>` y `--viewport 1920x1080`. |
 | `npm run check` | Ejecuta lint, validación HTML y tests (unitarios + E2E de Chromium) en ese orden. |
 
 ### Estrategia de pruebas
@@ -184,6 +187,7 @@ La suite E2E está dividida por área para localizar rápido qué funcionalidad 
 | `tests/settings.spec.js` | Fondo/blur de barra y panel, toggles con `aria-pressed`, diálogo con foco atrapado (incluidos los selectores), cierre, persistencia, restablecimiento con confirmación, sincronización entre pestañas y normalización de preferencias. |
 | `tests/themes.spec.js` | Cambio entre Cian, Oro y Esmeralda en caliente (SVG, materiales, canvas y `theme-color`), persistencia y compatibilidad con preferencias antiguas. |
 | `tests/animation-shortcuts.spec.js` | Atajos 1–9 de vista previa: lanzan cada animación aunque su interruptor esté apagado, respetan modificadores, foco, panel abierto y movimiento reducido, y avisan por una región `role=status`. |
+| `tests/high-cost-animations.spec.js` | Despliegue de capas al tocar, tormenta de asteroides (topes y disparo a la hora), onda expansiva (anillo, empuje del éter), atajos `D`/`T`/`O`, movimiento reducido y valores por defecto en táctil. |
 | `tests/energy.spec.js` / `tests/animations.spec.js` | Animaciones: latido, ondas, cometa, destello, reflejo de cristal, constelaciones progresivas, marea de éter y eclipse (con reloj simulado), interruptores, persistencia y movimiento reducido. |
 | `tests/elements-theme.spec.js` | Tema Cinco elementos: anillo giratorio, secuencia elemento a elemento y combinación final, flujo de color en canvas, retirada al cambiar de tema, persistencia y paleta estática con movimiento reducido. |
 | `tests/shortcuts.spec.js` | Atajos globales R, L, F y Espacio, modificadores, foco y panel abierto. |

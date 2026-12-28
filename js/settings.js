@@ -24,7 +24,11 @@
         return element instanceof Element && Boolean(element.closest(INTERACTIVE_SELECTOR));
     }
 
-    // actions: { toggle3D, rebuild, toggleLume, toggleFullscreen } (acciones de los atajos).
+    // Letras de vista previa de las animaciones de alto costo (las ranuras 10–12).
+    const PREVIEW_LETTER_SLOTS = Object.freeze({ d: 10, t: 11, o: 12 });
+
+    // actions: { toggle3D, rebuild, toggleLume, toggleFullscreen, previewAnimation }
+    // (acciones de los atajos).
     function create({ actions }) {
         const doc = root.document;
         const btnSettings = doc.getElementById('btnSettings');
@@ -116,6 +120,9 @@
             } else if (key === 'f') {
                 event.preventDefault();
                 actions.toggleFullscreen();
+            } else if (PREVIEW_LETTER_SLOTS[key] && actions.previewAnimation) {
+                event.preventDefault();
+                actions.previewAnimation(PREVIEW_LETTER_SLOTS[key]);
             }
         }
 

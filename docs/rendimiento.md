@@ -185,6 +185,26 @@ Inclinación sostenida, tema Cian, tres ejecuciones por variante en el mismo ent
 
 No hay diferencia medible (la variación entre ejecuciones es mayor que la diferencia entre variantes). La medición cubre el estado estacionario: la marea y el eclipse solo ocurren cada hora y cada media hora y no entran en la ventana de 2,5 s del script, así que su coste se estudió con pruebas funcionales (`tests/animations.spec.js`) y no con `npm run perf`.
 
+## Animaciones de alto costo (#64–#66)
+
+Tres animaciones más, cada una con interruptor en Ajustes y atajo de vista previa (`D`, `T`, `O`). Cómo se mantiene su coste acotado:
+
+- **Despliegue de capas (#64):** reutiliza la clase `assembling` (las capas solo se promueven mientras dura) y el estado «ensamblando», por lo que la inclinación se ignora y no se suman dos fuentes de movimiento 3D. Solo mueve las capas en `translateZ`: sin opacidad, escala ni giro, a diferencia del reensamblaje. Dura ~2,5 s.
+- **Tormenta de asteroides (#65):** el número de asteroides crece con el área de la ventana (18–44 en 4 s), con tope de 24 asteroides y 260 restos a la vez. La probabilidad de soltar restos baja con la cantidad de asteroides, con el número de restos y con frames lentos (con pocos asteroides es la de siempre). Los asteroides y restos se quitan en su sitio (sin `splice`). En ventanas grandes (≥ 900 000 px de canvas) el canvas de asteroides baja a la mitad de resolución por eje mientras dura la tormenta y se restaura al terminar, porque el coste dominante es rellenar y recomponer un canvas a pantalla completa.
+- **Onda expansiva (#66):** un anillo de CSS animado con la Web Animations API (`transform` y `opacity`, en el compositor). El contenedor es `display: none` fuera de la onda, así que no hay capa de GPU reservada el resto del tiempo. Un degradado radial sustituye a `border` + `box-shadow`. El empuje a las partículas del éter usa el progreso real de la animación (`getComputedTiming`), de modo que anillo y partículas no se desfasan, y se aplica solo mientras la onda está activa. Parte apagada en dispositivos táctiles (`pointer: coarse`).
+
+Medición con `npm run perf -- --scenario <nombre> [--viewport 1920x1080]` (tres ejecuciones por variante, mediana; «sin optimizar» son copias del mismo código con las optimizaciones retiradas). Las cifras de distintas sesiones no son comparables entre sí (el entorno varió de ~20 a ~11 FPS en reposo), solo las de una misma tabla.
+
+Ventana 1920×1080, misma sesión:
+
+| Escenario | Optimizada | Sin optimizar | Reposo |
+| --- | --- | --- | --- |
+| Onda expansiva (FPS) | 17,1 | 12,4 | 19,7 |
+| Tormenta (FPS, sesión posterior más lenta, intercalada) | 10,6 | 8,9 | 11,1 |
+| Tormenta (tareas largas por ejecución) | 8–13 | 34–41 | 0–8 |
+
+Móvil 390×844 a 2x: tormenta 34,3 frente a 34,0 FPS y onda 44,7 frente a 45,0 FPS (sin diferencia: con 18 asteroides los topes casi no se alcanzan). El despliegue de capas rinde igual que el reensamblaje (41,2 frente a 41,3 FPS; reposo 49,0). El peor caso, una hora en punto con destello, marea, tormenta y onda a la vez, quedó en 31,6 FPS (móvil) y 13,1 (1920×1080) frente a 32,6 y 12,7 sin optimizar: es la suma de efectos simultáneos y en este entorno no mejora de forma medible; la ganancia está en la onda y en la tormenta por separado.
+
 ## Limitaciones
 
 - Las cifras son de Chromium headless con CPU limitada 4× en un equipo concreto; no sustituyen mediciones en GPU real, Safari/Firefox o dispositivos móviles físicos. Sirven para comparar variantes en el mismo entorno.

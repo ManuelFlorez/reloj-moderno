@@ -634,7 +634,71 @@ body.lume-active .space-bg {
     text-transform: uppercase;
 }
 
-.reduced-motion .energy-fx {
+/* Despliegue de capas al tocar (#64): solo translateZ, sin opacidad, escala ni giro.
+   Las profundidades van de la placa trasera al zafiro, con más separación que en reposo. */
+.watch-3d-root.unfolding .watch-layer {
+    transition-duration: 0.6s, 0.6s;
+}
+
+.watch-3d-root.unfolded .layer-backplate { transform: translateZ(-120px); }
+.watch-3d-root.unfolded .layer-gears     { transform: translateZ(-50px); }
+.watch-3d-root.unfolded .layer-bridges   { transform: translateZ(20px); }
+.watch-3d-root.unfolded .layer-bezel     { transform: translateZ(90px); }
+.watch-3d-root.unfolded .layer-hands     { transform: translateZ(160px); }
+.watch-3d-root.unfolded .layer-core      { transform: translateZ(230px); }
+.watch-3d-root.unfolded .layer-sapphire  { transform: translateZ(300px); }
+
+/* Los efectos de energía acompañan al cristal mientras las capas se separan. */
+.watch-3d-root.unfolding .energy-fx {
+    transition: transform 0.6s cubic-bezier(0.2, 0.94, 0.24, 1), opacity 0.6s ease;
+}
+
+.watch-3d-root.unfolded .energy-fx {
+    transform: translateZ(306px);
+}
+
+/* Onda expansiva (#66): anillo gigante que cruza la pantalla. Solo se anima transform y
+   opacity desde canvas-scene.js; el contenedor es display: none fuera de la onda, así que
+   no hay capa ni memoria de GPU reservada el resto del tiempo. Las constantes (64vmax de
+   diámetro, pico del anillo al 96 % del radio) deben coincidir con las de clock-core.js. */
+.shockwave {
+    display: none;
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    z-index: 15;
+    pointer-events: none;
+    contain: layout style;
+}
+
+.shockwave.active {
+    display: block;
+}
+
+.shockwave > span {
+    position: absolute;
+    left: -32vmax;
+    top: -32vmax;
+    width: 64vmax;
+    height: 64vmax;
+    border-radius: 50%;
+    opacity: 0;
+    transform: scale(0.03);
+    will-change: transform, opacity;
+    background: radial-gradient(
+        closest-side,
+        transparent 0 88%,
+        rgba(var(--accent-primary-rgb), 0.35) 92%,
+        rgba(var(--accent-primary-pale-rgb), 0.95) 96%,
+        rgba(var(--accent-primary-rgb), 0.3) 98.5%,
+        transparent 100%
+    );
+}
+
+.reduced-motion .energy-fx,
+.reduced-motion .shockwave {
     display: none;
 }
 
