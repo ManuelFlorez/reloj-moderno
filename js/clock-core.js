@@ -251,6 +251,87 @@
         return Math.sin((elapsedMs / durationMs) * Math.PI);
     }
 
+    // --- Animaciones de alto costo (#64, #65, #66): lógica pura y constantes ---
+
+    const clamp01 = value => Math.max(0, Math.min(1, value));
+
+    // Toque sobre el reloj (#64): un gesto corto y casi sin desplazamiento.
+    const TAP_MAX_MOVE_PX = 10;
+    const TAP_MAX_MS = 450;
+
+    function isTapGesture(dx, dy, elapsedMs) {
+        return Math.hypot(dx, dy) <= TAP_MAX_MOVE_PX && elapsedMs >= 0 && elapsedMs <= TAP_MAX_MS;
+    }
+
+    // Tormenta de asteroides (#65): el número de asteroides crece con el área de la
+    // ventana (más píxeles, más margen) pero nunca baja de un mínimo ni pasa de un
+    // máximo, y hay un tope de asteroides y de restos simultáneos.
+    const STORM_WINDOW_MS = 4000;
+    const STORM_MIN_COUNT = 18;
+    const STORM_MAX_COUNT = 44;
+    const STORM_AREA_PER_ASTEROID = 36000;
+    const MAX_ACTIVE_ASTEROIDS = 24;
+    const MAX_DEBRIS = 260;
+    const DEBRIS_BASE_CHANCE = 0.45;
+    const DEBRIS_FULL_QUALITY_ASTEROIDS = 14;
+    const SLOW_FRAME_SECONDS = 0.034;
+
+    function getStormPlan(viewportArea) {
+        const area = Number.isFinite(viewportArea) && viewportArea > 0 ? viewportArea : 0;
+        const count = Math.max(
+            STORM_MIN_COUNT,
+            Math.min(STORM_MAX_COUNT, Math.round(area / STORM_AREA_PER_ASTEROID))
+        );
+        return { count, windowMs: STORM_WINDOW_MS };
+    }
+
+    // Retardos crecientes con un poco de azar: cada asteroide nace en su tramo de la ventana.
+    function getStormSpawnDelays(count, windowMs, random = Math.random) {
+        const total = Math.max(0, Math.floor(count));
+        const slot = windowMs / Math.max(1, total);
+        return Array.from({ length: total }, (_, index) => Math.round((index + random() * 0.8) * slot));
+    }
+
+    // Probabilidad por frame y por asteroide de soltar un resto. Con pocos asteroides
+    // es la de siempre; con muchos baja para que el total de restos por frame se
+    // mantenga, se acerca a cero al llegar al tope y se reduce a la mitad en frames lentos.
+    function getDebrisSpawnChance({ asteroids, debris, frameSeconds }) {
+        const crowd = asteroids > DEBRIS_FULL_QUALITY_ASTEROIDS ? DEBRIS_FULL_QUALITY_ASTEROIDS / asteroids : 1;
+        const room = clamp01(1 - debris / MAX_DEBRIS);
+        const slow = frameSeconds > SLOW_FRAME_SECONDS ? 0.5 : 1;
+        return DEBRIS_BASE_CHANCE * crowd * room * slow;
+    }
+
+    // Onda expansiva (#66): anillo de CSS (`.shockwave`, 64vmax de diámetro, pico a
+    // 96 % del radio) que escala de SHOCKWAVE_SCALE_FROM a SHOCKWAVE_SCALE_TO. Estas
+    // constantes y las de styles.css deben coincidir.
+    const SHOCKWAVE_DURATION_MS = 2600;
+    const SHOCKWAVE_SIZE_RATIO = 0.64;
+    const SHOCKWAVE_RING_RATIO = 0.96;
+    const SHOCKWAVE_SCALE_FROM = 0.03;
+    const SHOCKWAVE_SCALE_TO = 2.6;
+    const SHOCKWAVE_BAND_PX = 120;
+
+    // Radio en píxeles del pico del anillo; `progress` es el progreso ya suavizado de la animación.
+    function getShockwaveRadius(progress, viewportWidth, viewportHeight) {
+        const scale = SHOCKWAVE_SCALE_FROM + (SHOCKWAVE_SCALE_TO - SHOCKWAVE_SCALE_FROM) * clamp01(progress);
+        const diameter = SHOCKWAVE_SIZE_RATIO * Math.max(viewportWidth, viewportHeight);
+        return 0.5 * diameter * SHOCKWAVE_RING_RATIO * scale;
+    }
+
+    // Peso (0..1) del empujón sobre una partícula a `distance` del centro cuando el
+    // frente está en `radius`: sube un poco antes de que llegue, es máximo en el frente,
+    // baja detrás (dentro de `band`) y se apaga con el progreso de la onda.
+    function getShockwaveImpulse(distance, radius, band, progress) {
+        const lead = band * 0.25;
+        const behind = radius - distance;
+        let weight = 0;
+        if (behind >= -lead && behind < 0) weight = 1 + behind / lead;
+        else if (behind >= 0 && behind <= band) weight = 1 - behind / band;
+        const fade = 1 - clamp01(progress) ** 2;
+        return weight * fade;
+    }
+
     function getConstellationPoints(sign, width, height, padX = 16, padY = 10) {
         return sign.stars.map(([nx, ny]) => ({
             x: padX + nx * (width - padX * 2),
@@ -298,6 +379,21 @@
         getClockTickEvents,
         getConstellationReveal,
         getTideStrength,
+        TAP_MAX_MOVE_PX,
+        TAP_MAX_MS,
+        STORM_WINDOW_MS,
+        MAX_ACTIVE_ASTEROIDS,
+        MAX_DEBRIS,
+        SHOCKWAVE_DURATION_MS,
+        SHOCKWAVE_SCALE_FROM,
+        SHOCKWAVE_SCALE_TO,
+        SHOCKWAVE_BAND_PX,
+        isTapGesture,
+        getStormPlan,
+        getStormSpawnDelays,
+        getDebrisSpawnChance,
+        getShockwaveRadius,
+        getShockwaveImpulse,
         getElementFlowColors,
         getConstellationPoints,
         nextConstellationIndex

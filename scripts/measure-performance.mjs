@@ -8,6 +8,8 @@ const indexPath = path.join(root, 'index.html');
 
 // Uso opcional: node scripts/measure-performance.mjs --json resultados.json [--theme elementos]
 // Para comparar variantes: --file otra-copia.html
+// --scenario <nombre> mide, en lugar de la inclinación, una animación lanzada con su atajo de
+// teclado (ver SCENARIOS): idle, rebuild, unfold, shower, storm, shockwave, hour.
 const jsonFlagIndex = process.argv.indexOf('--json');
 const jsonPath = jsonFlagIndex !== -1 && process.argv[jsonFlagIndex + 1]
   ? path.resolve(process.argv[jsonFlagIndex + 1])
@@ -20,8 +22,35 @@ const targetPath = fileFlagIndex !== -1 && process.argv[fileFlagIndex + 1]
   ? path.resolve(process.argv[fileFlagIndex + 1])
   : indexPath;
 
-const VIEWPORT = { width: 390, height: 844 };
-const DEVICE_SCALE_FACTOR = 2;
+// Cada escenario pulsa las teclas indicadas (vistas previas de js/energy.js) y mide
+// los frames durante `durationMs`.
+const SCENARIOS = {
+  idle: { keys: [], durationMs: 3000, label: 'Reposo' },
+  rebuild: { keys: ['r'], durationMs: 2600, label: 'Reensamblaje (R)' },
+  unfold: { keys: ['d'], durationMs: 2600, label: 'Despliegue de capas (D)' },
+  shower: { keys: ['7'], durationMs: 5000, label: 'Lluvia normal (7)' },
+  storm: { keys: ['t'], durationMs: 5000, label: 'Tormenta de asteroides (T)' },
+  shockwave: { keys: ['o'], durationMs: 2800, label: 'Onda expansiva (O)' },
+  hour: { keys: ['2', '8', 't', 'o'], durationMs: 5000, label: 'Hora en punto: destello + marea + tormenta + onda' },
+};
+const scenarioFlagIndex = process.argv.indexOf('--scenario');
+const scenarioName = scenarioFlagIndex !== -1 ? process.argv[scenarioFlagIndex + 1] : null;
+const scenario = scenarioName ? SCENARIOS[scenarioName] : null;
+if (scenarioName && !scenario) {
+  console.error(`Escenario desconocido: ${scenarioName}. Opciones: ${Object.keys(SCENARIOS).join(', ')}`);
+  process.exit(1);
+}
+
+// --viewport 1920x1080 mide con otra ventana (por defecto 390x844 a 2x, un móvil); con
+// --viewport se usa 1x, como un monitor normal.
+const viewportFlagIndex = process.argv.indexOf('--viewport');
+const viewportMatch = viewportFlagIndex !== -1 ? /^(\d+)x(\d+)$/.exec(process.argv[viewportFlagIndex + 1] || '') : null;
+if (viewportFlagIndex !== -1 && !viewportMatch) {
+  console.error('Usa --viewport ANCHOxALTO, por ejemplo --viewport 1920x1080');
+  process.exit(1);
+}
+const VIEWPORT = viewportMatch ? { width: Number(viewportMatch[1]), height: Number(viewportMatch[2]) } : { width: 390, height: 844 };
+const DEVICE_SCALE_FACTOR = viewportMatch ? 1 : 2;
 const CPU_THROTTLE_RATE = 4;
 const TILT_DURATION_MS = 2500;
 
@@ -119,12 +148,28 @@ try {
     longTasks: window.__perfLongTasks.slice(),
   }));
 
+  // Fase 2 (con --scenario): una animación lanzada con su atajo durante `durationMs`.
+  let scenarioRaw = null;
+  if (scenario) {
+    await page.waitForTimeout(500);
+    await page.evaluate(() => {
+      window.__perfFrames.length = 0;
+      window.__perfLongTasks.length = 0;
+    });
+    for (const key of scenario.keys) await page.keyboard.press(key);
+    await page.waitForTimeout(scenario.durationMs);
+    scenarioRaw = await page.evaluate(() => ({
+      frames: window.__perfFrames.slice(),
+      longTasks: window.__perfLongTasks.slice(),
+    }));
+  }
+
   // Fase 2: inclinación sostenida sobre el escenario durante 2,5 s.
   await page.evaluate(() => {
     window.__perfFrames.length = 0;
     window.__perfLongTasks.length = 0;
   });
-  await page.evaluate((durationMs) => new Promise((resolve) => {
+  if (!scenario) await page.evaluate((durationMs) => new Promise((resolve) => {
     const stage = document.getElementById('stage');
     const rect = stage.getBoundingClientRect();
     const start = performance.now();
@@ -144,7 +189,7 @@ try {
 
     requestAnimationFrame(tick);
   }), TILT_DURATION_MS);
-  const tiltRaw = await page.evaluate(() => ({
+  const tiltRaw = scenario ? { frames: [], longTasks: [] } : await page.evaluate(() => ({
     frames: window.__perfFrames.slice(),
     longTasks: window.__perfLongTasks.slice(),
   }));
@@ -157,10 +202,16 @@ try {
     deviceScaleFactor: DEVICE_SCALE_FACTOR,
     cpuThrottleRate: CPU_THROTTLE_RATE,
     tiltDurationMs: TILT_DURATION_MS,
-    phases: {
-      assembly: summarize(assemblyRaw.frames, assemblyRaw.longTasks),
-      tilt: summarize(tiltRaw.frames, tiltRaw.longTasks),
-    },
+    scenario: scenario ? { name: scenarioName, ...scenario } : null,
+    phases: scenario
+      ? {
+        assembly: summarize(assemblyRaw.frames, assemblyRaw.longTasks),
+        scenario: summarize(scenarioRaw.frames, scenarioRaw.longTasks),
+      }
+      : {
+        assembly: summarize(assemblyRaw.frames, assemblyRaw.longTasks),
+        tilt: summarize(tiltRaw.frames, tiltRaw.longTasks),
+      },
   };
 
   const formatRow = (name, data) => [
@@ -173,7 +224,8 @@ try {
 
   console.log(`Entorno: ${VIEWPORT.width}x${VIEWPORT.height} @${DEVICE_SCALE_FACTOR}x, CPU ${CPU_THROTTLE_RATE}x, ${results.userAgent}`);
   console.log(formatRow('Ensamblaje', results.phases.assembly));
-  console.log(formatRow('Inclinación', results.phases.tilt));
+  if (scenario) console.log(formatRow(scenario.label.slice(0, 14), results.phases.scenario));
+  else console.log(formatRow('Inclinación', results.phases.tilt));
 
   if (jsonPath) {
     await writeFile(jsonPath, `${JSON.stringify(results, null, 2)}\n`, 'utf8');

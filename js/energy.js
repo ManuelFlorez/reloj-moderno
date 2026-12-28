@@ -1,8 +1,10 @@
 // Animaciones del reloj (ver README): destello al cambiar de minuto u hora, latido del
 // segundero, ondas desde el centro, cometa orbital, reflejo de cristal con la
-// inclinación, marea de éter cada hora y eclipse cada media hora. Animan solo
-// transform y opacity (compositor), viven en #energyFx dentro de la escena 3D y
-// respetan el movimiento reducido. También gestiona sus interruptores de Ajustes.
+// inclinación, marea de éter cada hora, eclipse cada media hora, y las de alto costo:
+// despliegue de capas al tocar, tormenta de asteroides y onda expansiva cada hora.
+// Animan solo transform y opacity (compositor), viven en #energyFx dentro de la
+// escena 3D (salvo la onda, a pantalla completa) y respetan el movimiento reducido.
+// También gestiona sus interruptores de Ajustes.
 // Script clásico: window.ClockEnergy.
 (function (root) {
     'use strict';
@@ -20,20 +22,25 @@
         ['btnGlassGlare', 'glassGlare', 'Reflejo de cristal que se mueve con la inclinación'],
         ['btnConstellationReveal', 'constellationReveal', 'Las constelaciones se dibujan poco a poco'],
         ['btnEtherTide', 'etherTide', 'Marea de partículas en espiral cada hora'],
-        ['btnEclipse', 'eclipse', 'Eclipse: la luna cruza la esfera cada media hora']
+        ['btnEclipse', 'eclipse', 'Eclipse: la luna cruza la esfera cada media hora'],
+        ['btnLayerUnfold', 'layerUnfold', 'Al tocar el reloj, las capas se separan en 3D y vuelven a juntarse'],
+        ['btnAsteroidStorm', 'asteroidStorm', 'Tormenta de asteroides al cambiar la hora (necesita la lluvia automática)'],
+        ['btnShockwave', 'shockwave', 'Onda expansiva que cruza la pantalla cada hora y empuja el éter']
     ]);
 
-    // Vista previa con atajos de teclado (teclas 1–9): lanzan cada animación una vez
-    // aunque su interruptor esté apagado. Solo se bloquean con movimiento reducido.
+    // Vista previa con atajos de teclado (teclas 1–9 y D, T, O): lanzan cada animación
+    // una vez aunque su interruptor esté apagado. Solo se bloquean con movimiento reducido.
     const PREVIEW_LABELS = Object.freeze([
         'Destello de minuto', 'Destello de hora', 'Latido del segundero',
         'Ondas del centro', 'Cometa orbital', 'Reflejo de cristal',
-        'Constelaciones', 'Marea de éter', 'Eclipse'
+        'Constelaciones', 'Marea de éter', 'Eclipse',
+        'Despliegue de capas', 'Tormenta de asteroides', 'Onda expansiva'
     ]);
 
-    // scene: expone triggerEtherTide. onChange: se llama tras pulsar un interruptor
-    // (la app sincroniza controles y guarda las preferencias).
-    function create({ state, prefersReducedMotion, scene, onChange }) {
+    // scene: expone triggerEtherTide, triggerShockwave y triggerShower. assembly: expone
+    // unfold. onChange: se llama tras pulsar un interruptor (la app sincroniza controles
+    // y guarda las preferencias).
+    function create({ state, prefersReducedMotion, scene, assembly, onChange }) {
         const container = root.document.getElementById('energyFx');
         const flash = container.querySelector('.energy-flash');
         const pulse = container.querySelector('.energy-pulse');
@@ -130,6 +137,12 @@
             if (events.minute && isOn('minuteFlash')) playFlash(events.hour);
             if (events.hour && isOn('etherTide')) scene.triggerEtherTide();
             if (events.minute && date.getMinutes() === 30 && isOn('eclipse')) playEclipse();
+            if (events.hour && isOn('shockwave')) scene.triggerShockwave();
+        }
+
+        // Toque corto sobre el reloj (lo detecta tilt.js): despliega las capas.
+        function handleTap() {
+            if (isOn('layerUnfold')) assembly.unfold();
         }
 
         // Mantiene una clase en el contenedor durante `ms` (varias llamadas la renuevan).
@@ -186,7 +199,15 @@
                     }
                     scene.triggerEtherTide({ force: true });
                     break;
-                default: playEclipse();
+                case 9: playEclipse(); break;
+                case 10:
+                    if (!assembly.unfold()) {
+                        announce('Espera a que termine la animación en curso');
+                        return null;
+                    }
+                    break;
+                case 11: scene.triggerShower(false, { storm: true, forceReveal: true }); break;
+                default: scene.triggerShockwave({ force: true });
             }
             announce(`Vista previa: ${label}`);
             return label;
@@ -225,7 +246,7 @@
             });
         }
 
-        return Object.freeze({ sync, syncControls, applyToggles, tick, reset, preview });
+        return Object.freeze({ sync, syncControls, applyToggles, tick, reset, preview, handleTap });
     }
 
     root.ClockEnergy = Object.freeze({ create, PREVIEW_LABELS });

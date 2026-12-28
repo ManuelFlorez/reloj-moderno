@@ -41,6 +41,8 @@
     <!-- Partículas flotantes de Éter -->
     <canvas id="etherCanvas" aria-hidden="true"></canvas>
     <div class="vignette" aria-hidden="true"></div>
+    <!-- Onda expansiva (js/canvas-scene.js): anillo a pantalla completa, solo visible mientras dura -->
+    <div class="shockwave" id="shockwave" aria-hidden="true"><span></span></div>
 
     <!-- Overlay de Constelación Zodiacal (Esquina superior derecha, visible solo durante lluvia de asteroides) -->
     <aside class="zodiac-overlay" id="zodiacOverlay" aria-hidden="true">
@@ -409,6 +411,18 @@
             <span>Eclipse</span>
         </button>
 
+        <button type="button" class="ctrl-btn active-cyan" id="btnLayerUnfold" title="Al tocar el reloj, las capas se separan en 3D y vuelven a juntarse" aria-pressed="true">
+            <span>Despliegue de capas</span>
+        </button>
+
+        <button type="button" class="ctrl-btn active-cyan" id="btnAsteroidStorm" title="Tormenta de asteroides al cambiar la hora (necesita la lluvia automática)" aria-pressed="true">
+            <span>Tormenta de asteroides</span>
+        </button>
+
+        <button type="button" class="ctrl-btn active-cyan" id="btnShockwave" title="Onda expansiva que cruza la pantalla cada hora y empuja el éter" aria-pressed="true">
+            <span>Onda expansiva</span>
+        </button>
+
         <button type="button" class="ctrl-btn" id="btnFullscreen" title="Pantalla completa" aria-pressed="false" aria-keyshortcuts="F">
             <span id="fsLabel">Pantalla completa</span>
         </button>
@@ -443,7 +457,7 @@
         <p class="settings-note" id="preferencesStatus" role="status"></p>
 
         <p class="settings-note" id="shortcutsNote">Atajos: R reconstruir · L lume · F pantalla completa · Espacio inclinación 3D</p>
-        <p class="settings-note" id="previewShortcutsNote">Vista previa de animaciones (con el panel cerrado): 1 destello de minuto · 2 destello de hora · 3 latido · 4 ondas · 5 cometa · 6 reflejo · 7 constelaciones · 8 marea de éter · 9 eclipse</p>
+        <p class="settings-note" id="previewShortcutsNote">Vista previa de animaciones (con el panel cerrado): 1 destello de minuto · 2 destello de hora · 3 latido · 4 ondas · 5 cometa · 6 reflejo · 7 constelaciones · 8 marea de éter · 9 eclipse · D despliegue de capas · T tormenta de asteroides · O onda expansiva</p>
         <p class="settings-note" id="reducedMotionNote" hidden>Movimiento reducido activo: engranajes, volante y fase lunar siguen pausados.</p>
 
         <button type="button" class="ctrl-btn settings-close" id="btnCloseSettings" title="Cerrar ajustes">
