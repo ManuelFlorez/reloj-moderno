@@ -357,112 +357,142 @@
     <p class="sr-only" id="previewStatus" role="status"></p>
 
     <dialog class="settings-panel" id="settingsPanel" aria-modal="true" aria-label="Ajustes del reloj">
-        <button type="button" class="ctrl-btn active-cyan" id="btnToggle3D" title="Pausar o reanudar inclinación 3D interactiva" aria-pressed="true" aria-keyshortcuts="Space">
-            <span>Inclinación 3D</span>
-        </button>
+        <header class="settings-header">
+            <span class="settings-title" aria-hidden="true">Ajustes</span>
+            <span class="settings-subtitle" aria-hidden="true">Personaliza tu reloj</span>
+        </header>
 
-        <button type="button" class="ctrl-btn active-violet" id="btnToggleEther" title="Pausar o mostrar partículas de éter" aria-pressed="true">
-            <span>Partículas de éter</span>
-        </button>
+        <div class="settings-body">
+        <section class="settings-section" aria-labelledby="viewHeading">
+            <h2 class="settings-heading" id="viewHeading">Visualización</h2>
+            <div class="settings-grid">
+                <button type="button" class="ctrl-btn active-cyan" id="btnToggle3D" title="Pausar o reanudar inclinación 3D interactiva" aria-pressed="true" aria-keyshortcuts="Space">
+                    <span>Inclinación 3D</span>
+                </button>
 
-        <button type="button" class="ctrl-btn active-cyan" id="btnSweep" title="Alternar movimiento del segundero" aria-pressed="true">
-            <span>Segundero fluido</span>
-        </button>
+                <button type="button" class="ctrl-btn active-violet" id="btnToggleEther" title="Pausar o mostrar partículas de éter" aria-pressed="true">
+                    <span>Partículas de éter</span>
+                </button>
 
-        <button type="button" class="ctrl-btn" id="btnLume" title="Alternar modo Super-LumiNova" aria-pressed="false" aria-keyshortcuts="L">
-            <span>Lume</span>
-        </button>
+                <button type="button" class="ctrl-btn active-cyan" id="btnSweep" title="Alternar movimiento del segundero" aria-pressed="true">
+                    <span>Segundero fluido</span>
+                </button>
 
-        <button type="button" class="ctrl-btn active-cyan" id="btnAutoAsteroids" title="Activar o desactivar la lluvia automática de asteroides cada minuto" aria-pressed="true">
-            <span>Lluvia automática</span>
-        </button>
+                <button type="button" class="ctrl-btn" id="btnLume" title="Alternar modo Super-LumiNova" aria-pressed="false" aria-keyshortcuts="L">
+                    <span>Lume</span>
+                </button>
 
-        <p class="settings-note settings-heading" id="animationsHeading">Animaciones</p>
+                <button type="button" class="ctrl-btn active-cyan" id="btnAutoAsteroids" title="Activar o desactivar la lluvia automática de asteroides cada minuto" aria-pressed="true">
+                    <span>Lluvia automática</span>
+                </button>
+            </div>
+        </section>
 
-        <button type="button" class="ctrl-btn active-cyan" id="btnMinuteFlash" title="Destello de luz al cambiar el minuto (más grande en cada hora)" aria-pressed="true">
-            <span>Destello por minuto</span>
-        </button>
+        <section class="settings-section" aria-labelledby="animationsHeading">
+            <h2 class="settings-heading" id="animationsHeading">Animaciones</h2>
+            <div class="settings-grid">
+                <button type="button" class="ctrl-btn active-cyan" id="btnMinuteFlash" title="Destello de luz al cambiar el minuto (más grande en cada hora)" aria-pressed="true">
+                    <span>Destello por minuto</span>
+                </button>
 
-        <button type="button" class="ctrl-btn active-cyan" id="btnSecondPulse" title="Latido de la corona central en cada segundo" aria-pressed="true">
-            <span>Latido del segundero</span>
-        </button>
+                <button type="button" class="ctrl-btn active-cyan" id="btnSecondPulse" title="Latido de la corona central en cada segundo" aria-pressed="true">
+                    <span>Latido del segundero</span>
+                </button>
 
-        <button type="button" class="ctrl-btn active-cyan" id="btnCenterWaves" title="Ondas que nacen en el centro de la esfera" aria-pressed="true">
-            <span>Ondas del centro</span>
-        </button>
+                <button type="button" class="ctrl-btn active-cyan" id="btnCenterWaves" title="Ondas que nacen en el centro de la esfera" aria-pressed="true">
+                    <span>Ondas del centro</span>
+                </button>
 
-        <button type="button" class="ctrl-btn active-cyan" id="btnOrbitComet" title="Cometa que da una vuelta a la esfera cada minuto" aria-pressed="true">
-            <span>Cometa orbital</span>
-        </button>
+                <button type="button" class="ctrl-btn active-cyan" id="btnOrbitComet" title="Cometa que da una vuelta a la esfera cada minuto" aria-pressed="true">
+                    <span>Cometa orbital</span>
+                </button>
 
-        <button type="button" class="ctrl-btn active-cyan" id="btnGlassGlare" title="Reflejo de cristal que se mueve con la inclinación" aria-pressed="true">
-            <span>Reflejo de cristal</span>
-        </button>
+                <button type="button" class="ctrl-btn active-cyan" id="btnGlassGlare" title="Reflejo de cristal que se mueve con la inclinación" aria-pressed="true">
+                    <span>Reflejo de cristal</span>
+                </button>
 
-        <button type="button" class="ctrl-btn active-cyan" id="btnConstellationReveal" title="Las constelaciones se dibujan poco a poco" aria-pressed="true">
-            <span>Constelaciones animadas</span>
-        </button>
+                <button type="button" class="ctrl-btn active-cyan" id="btnConstellationReveal" title="Las constelaciones se dibujan poco a poco" aria-pressed="true">
+                    <span>Constelaciones animadas</span>
+                </button>
 
-        <button type="button" class="ctrl-btn active-cyan" id="btnEtherTide" title="Marea de partículas en espiral cada hora" aria-pressed="true">
-            <span>Marea de éter</span>
-        </button>
+                <button type="button" class="ctrl-btn active-cyan" id="btnEtherTide" title="Marea de partículas en espiral cada hora" aria-pressed="true">
+                    <span>Marea de éter</span>
+                </button>
 
-        <button type="button" class="ctrl-btn active-cyan" id="btnEclipse" title="Eclipse: la luna cruza la esfera cada media hora" aria-pressed="true">
-            <span>Eclipse</span>
-        </button>
+                <button type="button" class="ctrl-btn active-cyan" id="btnEclipse" title="Eclipse: la luna cruza la esfera cada media hora" aria-pressed="true">
+                    <span>Eclipse</span>
+                </button>
 
-        <button type="button" class="ctrl-btn active-cyan" id="btnLayerUnfold" title="Al tocar el reloj, las capas se separan en 3D y vuelven a juntarse" aria-pressed="true">
-            <span>Despliegue de capas</span>
-        </button>
+                <button type="button" class="ctrl-btn active-cyan" id="btnLayerUnfold" title="Al tocar el reloj, las capas se separan en 3D y vuelven a juntarse" aria-pressed="true">
+                    <span>Despliegue de capas</span>
+                </button>
 
-        <button type="button" class="ctrl-btn active-cyan" id="btnAsteroidStorm" title="Tormenta de asteroides al cambiar la hora (necesita la lluvia automática)" aria-pressed="true">
-            <span>Tormenta de asteroides</span>
-        </button>
+                <button type="button" class="ctrl-btn active-cyan" id="btnAsteroidStorm" title="Tormenta de asteroides al cambiar la hora (necesita la lluvia automática)" aria-pressed="true">
+                    <span>Tormenta de asteroides</span>
+                </button>
 
-        <button type="button" class="ctrl-btn active-cyan" id="btnShockwave" title="Onda expansiva que cruza la pantalla cada hora y empuja el éter" aria-pressed="true">
-            <span>Onda expansiva</span>
-        </button>
+                <button type="button" class="ctrl-btn active-cyan" id="btnShockwave" title="Onda expansiva que cruza la pantalla cada hora y empuja el éter" aria-pressed="true">
+                    <span>Onda expansiva</span>
+                </button>
+            </div>
+        </section>
 
-        <button type="button" class="ctrl-btn" id="btnFullscreen" title="Pantalla completa" aria-pressed="false" aria-keyshortcuts="F">
-            <span id="fsLabel">Pantalla completa</span>
-        </button>
+        <section class="settings-section" aria-labelledby="appearanceHeading">
+            <h2 class="settings-heading" id="appearanceHeading">Apariencia</h2>
+            <!-- Los temas y formatos se generan desde ClockCore (registro único). -->
+            <div class="settings-field">
+                <label class="settings-label" for="themeSelect">Tema</label>
+                <select class="settings-select" id="themeSelect"></select>
+            </div>
 
-        <button type="button" class="ctrl-btn" id="btnHourFormat" title="Alternar formato horario entre 24 y 12 horas" aria-pressed="false">
-            <span>Formato 12 h</span>
-        </button>
+            <div class="settings-field">
+                <label class="settings-label" for="dateFormatSelect">Formato de fecha</label>
+                <select class="settings-select" id="dateFormatSelect"></select>
+            </div>
 
-        <!-- Los temas y formatos se generan desde ClockCore (registro único). -->
-        <div class="settings-field">
-            <label class="settings-label" for="themeSelect">Tema</label>
-            <select class="settings-select" id="themeSelect"></select>
+            <div class="settings-grid">
+                        <button type="button" class="ctrl-btn" id="btnHourFormat" title="Alternar formato horario entre 24 y 12 horas" aria-pressed="false">
+                            <span>Formato 12 h</span>
+                        </button>
+            </div>
+        </section>
+
+        <section class="settings-section" aria-labelledby="appHeading">
+            <h2 class="settings-heading" id="appHeading">Aplicación</h2>
+            <div class="settings-grid">
+                <button type="button" class="ctrl-btn" id="btnFullscreen" title="Pantalla completa" aria-pressed="false" aria-keyshortcuts="F">
+                    <span id="fsLabel">Pantalla completa</span>
+                </button>
+
+                <button type="button" class="ctrl-btn active-cyan" id="btnUpdateSettings" title="Activar la nueva versión y recargar" hidden>
+                    <span>Actualizar aplicación</span>
+                </button>
+
+                <button type="button" class="ctrl-btn" id="btnInstall" title="Instalar la aplicación en este dispositivo" aria-controls="installNote" aria-expanded="false" hidden>
+                    <span>Instalar aplicación</span>
+                </button>
+            </div>
+            <p class="settings-note" id="installNote" hidden>En iOS: pulsa Compartir en Safari y elige «Añadir a pantalla de inicio».</p>
+        </section>
+
+        <section class="settings-section settings-help" aria-labelledby="helpHeading">
+            <h2 class="settings-heading" id="helpHeading">Atajos de teclado</h2>
+            <p class="settings-note" id="shortcutsNote">Atajos: R reconstruir · L lume · F pantalla completa · Espacio inclinación 3D</p>
+            <p class="settings-note" id="previewShortcutsNote">Vista previa de animaciones (con el panel cerrado): 1 destello de minuto · 2 destello de hora · 3 latido · 4 ondas · 5 cometa · 6 reflejo · 7 constelaciones · 8 marea de éter · 9 eclipse · D despliegue de capas · T tormenta de asteroides · O onda expansiva</p>
+            <p class="settings-note" id="reducedMotionNote" hidden>Movimiento reducido activo: engranajes, volante y fase lunar siguen pausados.</p>
+        </section>
         </div>
 
-        <div class="settings-field">
-            <label class="settings-label" for="dateFormatSelect">Formato de fecha</label>
-            <select class="settings-select" id="dateFormatSelect"></select>
-        </div>
+        <footer class="settings-footer">
+            <p class="settings-note" id="preferencesStatus" role="status"></p>
+                <button type="button" class="ctrl-btn" id="btnResetPreferences" title="Restaurar los valores por defecto de todas las preferencias">
+                    <span>Restablecer preferencias</span>
+                </button>
 
-        <button type="button" class="ctrl-btn active-cyan" id="btnUpdateSettings" title="Activar la nueva versión y recargar" hidden>
-            <span>Actualizar aplicación</span>
-        </button>
-
-        <button type="button" class="ctrl-btn" id="btnInstall" title="Instalar la aplicación en este dispositivo" aria-controls="installNote" aria-expanded="false" hidden>
-            <span>Instalar aplicación</span>
-        </button>
-        <p class="settings-note" id="installNote" hidden>En iOS: pulsa Compartir en Safari y elige «Añadir a pantalla de inicio».</p>
-
-        <button type="button" class="ctrl-btn" id="btnResetPreferences" title="Restaurar los valores por defecto de todas las preferencias">
-            <span>Restablecer preferencias</span>
-        </button>
-        <p class="settings-note" id="preferencesStatus" role="status"></p>
-
-        <p class="settings-note" id="shortcutsNote">Atajos: R reconstruir · L lume · F pantalla completa · Espacio inclinación 3D</p>
-        <p class="settings-note" id="previewShortcutsNote">Vista previa de animaciones (con el panel cerrado): 1 destello de minuto · 2 destello de hora · 3 latido · 4 ondas · 5 cometa · 6 reflejo · 7 constelaciones · 8 marea de éter · 9 eclipse · D despliegue de capas · T tormenta de asteroides · O onda expansiva</p>
-        <p class="settings-note" id="reducedMotionNote" hidden>Movimiento reducido activo: engranajes, volante y fase lunar siguen pausados.</p>
-
-        <button type="button" class="ctrl-btn settings-close" id="btnCloseSettings" title="Cerrar ajustes">
-            <span><span aria-hidden="true">✕</span> Cerrar</span>
-        </button>
+                <button type="button" class="ctrl-btn settings-close" id="btnCloseSettings" title="Cerrar ajustes">
+                    <span><span aria-hidden="true">✕</span> Cerrar</span>
+                </button>
+        </footer>
     </dialog>
 
     <script src="js/pwa.js"></script>

@@ -327,3 +327,28 @@ test('bootstrap.js y app.js comparten el módulo de preferencias y la misma norm
 
   expect(errors).toEqual([]);
 });
+
+test('el panel se organiza en secciones, con cabecera y pie fijos que caben en pantalla', async ({ page }) => {
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    await openClock(page);
+    await page.locator('#btnSettings').click();
+    const panel = page.locator('#settingsPanel');
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveText([
+      'Visualización', 'Animaciones', 'Apariencia', 'Aplicación', 'Atajos de teclado',
+    ]);
+    await expect(panel.locator('.settings-section')).toHaveCount(5);
+
+    // El panel cabe en la ventana y el pie (Restablecer y Cerrar) siempre es visible;
+    // el contenido intermedio es el que se desplaza.
+    const box = await panel.boundingBox();
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    await expect(page.locator('#btnCloseSettings')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#btnResetPreferences')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.settings-body')).toHaveCSS('overflow-y', 'auto');
+    await page.keyboard.press('Escape');
+  }
+});
